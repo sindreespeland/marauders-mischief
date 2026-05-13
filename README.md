@@ -6,7 +6,7 @@ A versioned, harness-agnostic development framework for AI-native software engin
 
 Built for Claude Code today; designed to support Codex CLI and Cursor in future releases.
 
-**Status:** Pre-release. v0.4.0 ships single-repo gh issue creation and drops the legacy service-organized layout — Stage 2b now actually creates GitHub issues against the repo's `origin` remote.
+**Status:** Pre-release. v0.5.0 ships phase research v2 — hypothesis-driven, 5-section structured output, optional skeptic for L/XL phases, and a 4-option phase research gate with `/mar:revise meta-plan` as a back-up affordance.
 
 ---
 
@@ -157,9 +157,11 @@ uv run --project ~/repos/marauders-mischief mar init
 - **v0.2** — multi-role meta-research (workflow v3): parallel role-agents at Stage 2a with a mid-research briefing gate
 - **v0.3** — meta-planning v4: strategist / author / skeptic with named decomposition strategies + 4-option meta-plan gate (approve / iterate / revise / redirect)
 - **v0.4** — single-repo gh issue creation: Stage 2b creates real GitHub issues against `origin`; service-organized layout removed
-- **v0.5** — `mar update` (with conflict resolution), `mar status`, `mar doctor`
-- **v0.6** — Codex CLI adapter, Cursor adapter
-- **v0.7** — `mar update --auto-check` (optional auto-notify on session start)
+- **v0.5** — phase research v2: hypothesis-driven, 5-section structured output, optional skeptic for L/XL phases, 4-option phase research gate
+- **v0.6** — phase plan v5: apply the strategist/author/skeptic pattern to per-phase planning, consuming the richer research
+- **v0.7** — `mar update` (with conflict resolution), `mar status`, `mar doctor`
+- **v0.8** — Codex CLI adapter, Cursor adapter
+- **v0.9** — `mar update --auto-check` (optional auto-notify on session start)
 
 ## License
 

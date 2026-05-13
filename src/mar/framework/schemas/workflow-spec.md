@@ -1,10 +1,12 @@
-# mar-workflow — Development Session Framework (v4)
+# mar-workflow — Development Session Framework (v5)
 
 Custom AI-native development workflow for this project. Two-level decomposition (session → phases → stages), contract-shaped plans, fresh-context review + functional tester at Stage 5, 3-way iterate-able gates, plan.md as single source of truth.
 
 **v3 addition (carried)**: Stage 2a's research step expands into multi-role meta-research. For L/XL sessions, the kind axis (`greenfield`, `new-feature`, `refactor`, `bug`, `infra-ops`) selects a roster of 2–6 role-research agents that run in parallel before the meta-plan is drafted. A mid-research briefing gate surfaces tensions and open questions; iterate triggers targeted round-2 dispatches; final synthesis feeds the meta-plan flow.
 
-**v4 addition**: Stage 2a's plan step expands into a strategist → author → skeptic flow. The strategist picks a decomposition strategy from a named catalogue (tracer-bullet / risk-first / value-first / user-journey / integration-by-integration / spike-then-build) and surfaces alternatives. The author writes the plan against that strategy. The skeptic adversarially reviews in fresh context with a verdict + categorized comments; up to 2 internal refine rounds before the user-facing meta-plan gate fires. The gate offers 4 options: approve, iterate (in place), revise (back up to meta-research with a note), redirect (full reset with a new direction). `/mar:replan` is deprecated; `/mar:redirect` replaces it.
+**v4 addition (carried)**: Stage 2a's plan step expands into a strategist → author → skeptic flow. The strategist picks a decomposition strategy from a named catalogue (tracer-bullet / risk-first / value-first / user-journey / integration-by-integration / spike-then-build) and surfaces alternatives. The author writes the plan against that strategy. The skeptic adversarially reviews in fresh context with a verdict + categorized comments; up to 2 internal refine rounds before the user-facing meta-plan gate fires. The gate offers 4 options: approve, iterate (in place), revise (back up to meta-research with a note), redirect (full reset with a new direction). `/mar:replan` is deprecated; `/mar:redirect` replaces it.
+
+**v5 addition**: Stage 1 (phase research) gets a 5-section structured output schema and a hypothesis-driven prompt — `research-agent` surfaces options, distills external API docs, finds reference patterns, carries inherited constraints, names open unknowns. The line between research and planning is enforced: research surfaces, phase-plan-agent decides. For L/XL phases or `deep` guidance, an optional `phase-research-skeptic-agent` runs a 1-round adversarial review. The phase research gate gets a 4-option menu (approve / iterate / revise meta-plan / reject) and fires in more modes — `normal` mode now gates L/XL phase research, not just `interactive`. `/mar:revise` extends to be valid at the phase research gate, routing to meta-plan iteration.
 
 **Rollout state**: Step 1 is implemented — agent-only execution against the local repo. Step 2 (issue/PR creation, worktree-per-phase, agents posting to PR, hard-block on `gh` failures during the run) remains deferred.
 
@@ -93,12 +95,12 @@ Gates: `research`, `meta-research` (v3), `meta-plan`, `issue-scaffolding`, `plan
 
 ## 6. Autonomy matrix
 
-| Mode | Mid-research gate (v3) | Phase research review | Plan gate | Between-phase | Merge | Integrate |
+| Mode | Mid-research gate (v3, meta) | Phase research gate (v5) | Plan gate | Between-phase | Merge | Integrate |
 |---|---|---|---|---|---|---|
 | `interactive` | gate | gate | gate | ack | user | gate |
-| `normal` | gate | — | gate | ack | user | gate |
-| `streamlined` | auto if 0 tensions / 0 open questions, else gate | — | gate | — auto | — auto | gate |
-| `autonomous` | — auto (synthesis must contain 0 `[QUESTION]`s) | — | — auto | — auto | — auto | — auto (no writebacks) |
+| `normal` | gate | gate for L/XL or skeptic-flagged issues | gate | ack | user | gate |
+| `streamlined` | auto if 0 tensions / 0 open questions, else gate | auto-pass if skeptic approves (or was skipped); gate if skeptic flagged issues | gate | — auto | — auto | gate |
+| `autonomous` | — auto (synthesis must contain 0 `[QUESTION]`s) | — auto (skeptic blocker → `phase-research-wall hit` safeguard) | — auto | — auto | — auto | — auto (no writebacks) |
 
 **Autonomous mode contract.** After `/mar:session-start`, the user provides no further input until the session completes. All approval gates auto-pass. The only thing that interrupts is a stuck-state safeguard firing.
 
@@ -108,6 +110,7 @@ Gates: `research`, `meta-research` (v3), `meta-plan`, `issue-scaffolding`, `plan
 - secret-file write
 - **review-wall hit** — review-agent ↔ refine-agent loop hit its 3-round cap
 - **tester-fail after cap** — tester-agent ↔ refine-agent loop hit its 2-round cap
+- **phase-research-wall hit** (v5) — phase-research-skeptic-agent flagged a `[blocker]` and research-agent's 1-round refine didn't address it convincingly
 - `[QUESTION]` present on `synthesis.md` in autonomous mode (mid-research auto-pass requires zero unresolved questions)
 - `[QUESTION]` present on plan in autonomous mode
 - **gh failure** (Step 2) — hard block on issue/PR create or edit failure
@@ -162,7 +165,8 @@ All agents are **Opus 4.7**. Thinking spectrum: `medium / high / xhigh / max`. N
 
 | Agent | Effort | Role |
 |---|---|---|
-| research-agent | high | scan + distill (`.brain/`, codebase, web) — used for **phase-level** research only in v3 |
+| research-agent | high | phase-level research (v5): hypothesis-driven, 5-section structured output (library landscape / external API surface / reference patterns / inherited constraints / open unknowns). Surfaces options; does not decide. |
+| **phase-research-skeptic-agent** | **xhigh** | optional adversarial review of phase research; verdict + categorized comments (v5) |
 | **product-research-agent** | high | meta-research role: JTBD framing (v3) |
 | **domain-research-agent** | high | meta-research role: codebase surfaces (extension) or stack proposal (greenfield) (v3) |
 | **prior-art-research-agent** | high | meta-research role: 2–3 reference patterns from outside the repo (v3) |
@@ -381,7 +385,7 @@ After plan regeneration: `derive-issue-body.py` runs automatically. **Hard-block
 ### Gate actions
 - `/mar:approve <gate>` — advance. Valid gates: `research`, `meta-research`, `meta-plan`, `issue-scaffolding`, `plan`, `integrate`.
 - `/mar:iterate <gate> "<direction>"` — refine without losing position. Valid gates: `research`, `meta-research`, `meta-plan`, `plan`, `integrate` (issue-scaffolding is not iterable).
-- `/mar:revise meta-plan "<note>"` (v4) — back up from the meta-plan gate to meta-research with a note. Triggers a targeted round N+1 of role-research. Valid at the meta-plan gate only.
+- `/mar:revise meta-plan "<note>"` (v4 / v5) — back up with a note. Valid at **two** gates: (a) from the meta-plan gate, backs up to meta-research and triggers a targeted round N+1 of role-research; (b) from the phase research gate (v5), backs up to meta-plan iteration when the phase scope from meta-plan turns out wrong. Target is always `meta-plan` — that's where you're backing up *to*; the current gate is detected from session state.
 - `/mar:redirect "<new direction>"` (v4) — pivot the session: discard plan + research, prepend the new direction to `session.md`'s `## Why`, restart from meta-research round 1. Preserves session id, kind, roles, size, guidance, autonomy, and `.brain/` references. Valid at meta-research and meta-plan gates only (would orphan issues after Stage 2b).
 - `/mar:reject <gate>` — discard the gate's artifact and revert to the prior stage. Still works at meta-plan but is not shown in the v4 gate menu (use `/mar:redirect` for pivots, `/mar:stop` to genuinely abandon).
 - `/mar:replan` (deprecated v0.3, removed v0.4) — prints a migration hint pointing at `/mar:redirect`. No destructive action.

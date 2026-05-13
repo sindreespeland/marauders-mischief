@@ -136,28 +136,66 @@ Print breadcrumb:
 [session: <id> | size: <size> | autonomy: <mode> | stage: → research (phase)]
 ```
 
+### Step 4b.1 — Dispatch research-agent
+
 Dispatch `research-agent` via Task:
-- level: `phase`
-- inputs: session_id, phase_id (resolve current phase from meta-plan or default `01-main`), phase_goal, scope_hint, pre_research_direction
-- output: `sessions/active/<id>/phases/<phase_id>/research.md`
+- inputs: `session_id`, `phase_id` (resolve current phase from meta-plan or default `phase-01-main`), `phase_goal`, `kind` (from session.md), `pre_research_direction`
+- output: `sessions/active/<id>/phases/<phase_id>/research.md` (5-section structured schema per v5)
 
-## Step 5 — Phase research review gate (interactive mode only, 2c)
+Verify the output file has all 5 sections populated. If section 1 (Library landscape) is empty for greenfield work, surface a warning — the agent likely under-researched.
 
-After phase-level research-agent returns, fires only when `autonomy: interactive`. Otherwise skip to Step 6. (For meta-level, the v3 mid-research gate at Step 4a.gate replaces this.)
+### Step 4b.2 — Optional skeptic pass
 
-Show user a short summary (≤150 words) and pause:
+The skeptic runs when **size ∈ {L, XL}** OR **guidance == `deep`**. Otherwise skip to Step 5.
+
+Dispatch `phase-research-skeptic-agent` via Task:
+- inputs: `session_id`, `phase_id`, `research_path`, `meta_plan_path` = `sessions/active/<id>/meta-plan.md`, `synthesis_path` = `sessions/active/<id>/meta-research/synthesis.md` (omit if absent for S/M sessions)
+- output: `sessions/active/<id>/phases/<phase_id>/research-skeptic.md`
+
+Read the verdict from frontmatter:
+- `verdict: approve` → continue to Step 5.
+- `verdict: request-changes` → run Step 4b.3 (refine).
+
+### Step 4b.3 — Research refine (cap: 1 round)
+
+Re-dispatch `research-agent`:
+- inputs: same as Step 4b.1 PLUS `additional_direction` = concatenated `[blocker]` + `[must-fix]` comments from `research-skeptic.md`
+- effect: rewrites `research.md` addressing the comments
+
+After the refine pass, **do NOT re-run the skeptic.** Cap is 1 refine round — research has less margin than a plan.
+
+If research-agent marks any `[blocker]` as `won't fix — <reason>` in the refined research.md and the reason is unconvincing, the **`phase-research-wall hit`** safeguard fires (regardless of autonomy mode). Surface the unresolved blockers to the user and halt.
+
+Continue to Step 5.
+
+## Step 5 — Phase research review gate
+
+Fires based on autonomy and skeptic state:
+
+| Mode | Gate fires when |
+|---|---|
+| `interactive` | always |
+| `normal` | size ∈ {L, XL}, OR skeptic flagged any `[blocker]`/`[must-fix]` |
+| `streamlined` | skeptic flagged any `[blocker]`/`[must-fix]` (gate auto-passes if skeptic approved or was skipped) |
+| `autonomous` | never (skeptic blocker → safeguard halts at Step 4b.3) |
+
+When the gate fires:
 
 ```
-[session: <id> | stage: research → plan (gate)]
-Research ready: <path>
+[session: <id> | phase: <phase-id> | stage: research → gate]
+Research ready: phases/<phase-id>/research.md
+  Library options surfaced: <N>
+  External APIs distilled: <K>
+  Reference patterns: <M>
+  Inherited constraints: <C>
+  Open unknowns: <O>
+  Skeptic: <pass | revisions-applied (1 round) | skipped (size=<S|M> or guidance≠deep)>
 
-Summary: <agent-reported summary>
-Unknowns / questions surfaced: <N>
-
-Options:
-  /mar:approve research                    → proceed to plan
-  /mar:iterate research "<direction>"      → re-run research with added direction (appended)
-  /mar:reject research                     → discard research and restart from scratch
+What now?
+  /mar:approve research                  → proceed to phase plan (Stage 2c)
+  /mar:iterate research "<note>"         → tweak research in place (re-runs research-agent with the note)
+  /mar:revise meta-plan "<note>"         → back up: this phase's scope from meta-plan needs adjusting
+  /mar:reject research                   → discard research, restart fresh (no direction)
 ```
 
 Update session.md: `current_stage: research-review`, `status: awaiting-approval`. Hold here.
