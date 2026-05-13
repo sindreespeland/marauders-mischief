@@ -1,0 +1,109 @@
+---
+session: {{SESSION_ID}}
+phase: {{PHASE_ID}}
+stage: plan
+status: draft
+generated: {{TIMESTAMP}}
+---
+
+# Phase plan: {{PHASE_SLUG}}
+
+plan.md is the **single source of truth** for this phase. The issue body, PR body, and success-criteria evidence are derived from it. Never hand-edit those — they will be overwritten on the next plan revision.
+
+## Contract
+
+Public API, inputs/outputs, invariants, idempotency, error semantics.
+
+What does this phase expose? What guarantees does it provide? What happens on failure?
+
+## Non-functional
+
+- **Perf budget**: <target — e.g. p95 < 200ms at 100 rps; or "n/a — internal CLI">
+- **Reliability**: <retry / timeout / idempotency stance>
+- **Security**: <secrets handling, authz, input validation posture>
+- **Observability**: <logs / metrics / traces required>
+
+## Definition of Done
+
+- [ ] All Test matrix rows green
+- [ ] Lint clean (per declared command in Test matrix)
+- [ ] Types clean (per declared command in Test matrix)
+- [ ] Docs updated (README / inline / CHANGELOG if applicable)
+- [ ] Telemetry wired per NFR
+- [ ] No new deps unjustified (new deps → STACK.md writeback at integrate)
+- [ ] Rollback plan documented (for irreversible changes)
+- [ ] <service-specific items inherited from `services/{{SERVICE}}/CLAUDE.md`>
+
+## Scope
+
+Files this phase will touch:
+
+- `services/{{SERVICE}}/<path>`
+- `services/{{SERVICE}}/<path>`
+
+Files this phase WILL NOT touch (explicit boundary):
+
+- `<path>` — <reason>
+
+## Approach
+
+Design decisions only — no pseudo-code. Execute-agent fills in the middle.
+
+**[DECIDED]** <direction + rationale>
+
+**[ASSUMED]** <default, flagged>
+
+**[QUESTION]** <narrow user question>
+
+Guidance-mode target:
+- `light` — 0–2 `[QUESTION]`s
+- `normal` — 2–4 `[QUESTION]`s
+- `deep` — 4–8 `[QUESTION]`s
+
+## Test matrix
+
+| Kind | Command | Acceptance |
+|---|---|---|
+| unit | <pytest / npm test / go test cmd> | 0 fails, 0 warnings |
+| lint | <ruff / eslint / golangci-lint cmd> | clean |
+| types | <mypy / tsc / etc> | clean |
+| functional | see tester-agent scenarios below | criteria 1–N met |
+| eval (AI features) | <eval cmd> | <pass-rate threshold> |
+
+Drop rows that don't apply. Add rows for project-specific gates (e.g. coverage, contract tests).
+
+## Tester scenarios
+
+Concrete scenarios the tester-agent runs at Stage 5 (functional / behavior validation, beyond unit tests):
+
+- <scenario — invocation + expected observable outcome>
+- <scenario>
+
+## Success criteria
+
+Each cites a Test matrix row.
+
+1. <measurable outcome> — verified by: <which Test matrix row>
+2. <measurable outcome> — verified by: <which row>
+
+## Risks
+
+- <risk> — likelihood / impact. Mitigation: <how>
+
+## Manual steps
+
+- [ ] <action> — blocks_stage: <execute | test | merge>
+
+If none: write `none`. Manual steps are surfaced upfront so the user can prepare; execute-agent pauses at the blocking stage if any unchecked.
+
+**Do NOT list credentials/API-keys here.** They live in meta-plan.md `## Credentials` (session-level roster) and are gated by `ops/workflow/scripts/check-credentials.py` before execute. Per-phase credential lists are not used.
+
+## Size
+
+<S | M | L>
+
+## Commit preview
+
+`<type>(<scope>): <short>`
+
+Used as the squash-merge commit message at Stage 6 (Step 2 GitHub integration).

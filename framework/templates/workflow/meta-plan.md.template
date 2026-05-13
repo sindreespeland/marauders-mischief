@@ -1,0 +1,86 @@
+---
+session: {{SESSION_ID}}
+stage: meta-plan
+status: draft
+generated: {{TIMESTAMP}}
+---
+
+# Meta-plan: {{GOAL}}
+
+## Completeness
+- [ ] Goal restated concisely
+- [ ] Success criteria declared (session-level)
+- [ ] Phases decomposed with dependencies
+- [ ] Risks identified with mitigations
+- [ ] Credentials roster populated (or explicit `none`)
+- [ ] Size confirmed or adjusted
+- [ ] Open questions: zero remaining or explicitly deferred
+
+## Session goal
+
+<1–3 sentences>
+
+## Success criteria (session-level)
+
+- <measurable outcome 1>
+- <measurable outcome 2>
+
+## Approach overview
+
+**[DECIDED]** <committed direction with rationale>
+
+**[ASSUMED]** <reasonable default, flagged for review>
+
+**[QUESTION]** <genuinely needs user input — narrow and specific>
+
+## Phases
+
+### Phase 01: <slug>
+- **Goal**: <one sentence>
+- **Scope**: <files/modules that will be touched>
+- **Depends on**: <previous phase id or "—">
+- **Size**: S | M | L
+- **Success criteria**:
+  - <criterion>
+
+### Phase 02: <slug>
+...
+
+## Risks
+
+- **<risk>** — likelihood/impact. Mitigation: <how>
+
+## Credentials
+
+Session-level credentials roster (the union of credentials needed across all phases). The pre-execute gate (`ops/workflow/scripts/check-credentials.py`) verifies presence of each `name` in its `location` before the first execute stage runs. Hard-blocking: if any are missing, the orchestrator pauses and asks via AskUserQuestion. Verify-by-presence only — agents never read secret values.
+
+`scope`:
+  - `global` — reusable across projects (e.g. ANTHROPIC_API_KEY, OPENAI_API_KEY, GITHUB_TOKEN). Lives in `~/.config/mar/credentials.env` or shell env. The script searches process env, that file, then ~/.bashrc / ~/.zshrc / ~/.profile.
+  - `project` — per-project (e.g. TELEGRAM_BOT_TOKEN — bot tokens are issued per-bot by @BotFather). Lives in `services/<service>/.env`.
+
+If no credentials are needed for this session (pure-doc work, no external APIs), write `none` and the gate trivially passes.
+
+```yaml
+- name: ANTHROPIC_API_KEY
+  scope: global
+  location: ~/.config/mar/credentials.env
+  setup: https://console.anthropic.com/settings/keys
+
+- name: OPENAI_API_KEY
+  scope: global
+  location: ~/.config/mar/credentials.env
+  setup: https://platform.openai.com/api-keys
+
+- name: TELEGRAM_BOT_TOKEN
+  scope: project
+  location: services/<service>/.env
+  setup: /newbot via @BotFather; one bot per project (token is bot-specific)
+```
+
+## Manual steps (session-level)
+
+- [ ] <action> — blocks_phase: <phase-id> blocks_stage: <stage>
+
+## Commit preview (session-level)
+
+<multi-line commit message following `<type>(<scope>): <desc>` — filled in by integrate-agent, placeholder here>

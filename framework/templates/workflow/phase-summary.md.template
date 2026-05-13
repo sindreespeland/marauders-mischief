@@ -1,0 +1,40 @@
+---
+session: {{SESSION_ID}}
+phase: {{PHASE_ID}}
+stage: summary
+closed: {{TIMESTAMP}}
+---
+
+# Phase summary: {{PHASE_SLUG}}
+
+## Shipped
+
+- <what was delivered — concrete outcome>
+
+## Deferred
+
+- <what was explicitly not done and why>
+
+## Decisions worth recording
+
+- <decision + rationale — candidates for `.brain/DECISIONS.md` at integrate>
+
+## Files changed
+
+- `<path>` — <one-line reason>
+
+## Test results
+
+- <summary — passed/failed/new tests added>
+
+## Manual steps completed
+
+- [x] <action>
+
+## Open threads for next phase (if any)
+
+- <item>
+
+## Notes for integrate
+
+<anything integrate-agent should know when composing the final commit / PR / writeback>

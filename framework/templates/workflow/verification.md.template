@@ -1,0 +1,58 @@
+---
+session: {{SESSION_ID}}
+phase: {{PHASE_ID}}
+stage: verify
+verdict: <pass | fail>
+generated: {{TIMESTAMP}}
+---
+
+# Verification: {{PHASE_SLUG}}
+
+Pre-PR adherence check. Fresh-context — verifier has no session history. Reads plan.md + diff + test-report.md only.
+
+**Quality review happens at Stage 5 (review-agent), not here.** This stage is binary: did we ship what the contract said we would ship, and did the declared tests confirm it?
+
+## Verdict
+
+**<pass | fail>**
+
+`pass` = scope adhered, every DoD box ticked with evidence, every Success criterion has a cited evidence line.
+`fail` = any of those missing — bounce back to refine.
+
+No `concerns` middle ground. Concerns are review-agent's job.
+
+## Scope adherence
+
+- All changed files within plan §Scope: <yes / no — list deltas if any>
+- No files in plan §"WILL NOT touch" list were modified: <yes / no>
+- Submodule boundary respected (writes only inside `submodule_boundary` from session.md): <yes / no>
+
+## Definition of Done
+
+For each box in plan §Definition of Done:
+
+- [ ] <DoD item> — evidence: <command output snippet | file:line | "verified by Test matrix row <kind>">
+- [ ] <DoD item> — evidence: <...>
+
+## Test matrix evidence
+
+For each row in plan §Test matrix:
+
+| Kind | Command | Result | Evidence |
+|---|---|---|---|
+| unit | <cmd> | pass / fail | <output snippet or pointer to test-report.md section> |
+| lint | <cmd> | pass / fail | <...> |
+| types | <cmd> | pass / fail | <...> |
+
+## Success-criteria evidence
+
+For each criterion in plan §Success criteria:
+
+1. <criterion> — verified by: <Test matrix row> — evidence: <snippet or path>
+
+## Recommendation
+
+- `pass` → proceed to Stage 5 (review-agent + tester-agent).
+- `fail` → list fixes needed below; bounce to refine-agent.
+
+<list, if fail>

@@ -1,0 +1,35 @@
+---
+id: {{SESSION_ID}}
+service: {{SERVICE}}
+goal: {{GOAL}}
+size: {{SIZE}}
+guidance: {{GUIDANCE}}
+autonomy: {{AUTONOMY}}
+status: planning
+current_phase: null
+current_stage: meta-research
+started: {{STARTED}}
+last_activity: {{STARTED}}
+---
+
+# Session: {{GOAL}}
+
+## Why
+
+{{DESCRIPTION}}
+
+## Scope boundary
+
+<what this session will and will not do — filled in by meta-plan-agent>
+
+## Links
+
+- Service: `services/{{SERVICE}}/`
+- Related sessions: <none | list>
+- Related `.brain/` entries: <list of relevant files>
+
+## Timeline
+
+- {{STARTED}} — session created, size={{SIZE}}, guidance={{GUIDANCE}}, autonomy={{AUTONOMY}}
+
+<!-- Stage transitions append below -->

@@ -1,0 +1,33 @@
+---
+session: {{SESSION_ID}}
+phase: {{PHASE_ID}}
+generated: {{TIMESTAMP}}
+---
+
+# Deviations: {{PHASE_SLUG}}
+
+Tracked log of plan-intent deviations made during execute. Read by review-agent at Stage 5 to flag drift from contract. Tracked (not gitignored) so it survives compaction and review can cite specific entries.
+
+## Format
+
+Append one entry per material deviation. A "material" deviation is one a reviewer would want to know about — not every typo fix.
+
+```
+<timestamp> [<category>] <one-line summary>
+  Plan said: <quoted intent>
+  We did:    <what was actually built>
+  Reason:    <why we deviated>
+  Affected:  <file:line or scope reference>
+```
+
+Categories:
+- `scope` — touched a file the plan didn't list (within scope hook tolerance)
+- `interface` — public API differs from plan's Contract section
+- `behavior` — observable behavior differs from plan
+- `dependency` — added a dependency the plan didn't authorise
+- `simplification` — chose a simpler shape than the plan specified
+- `risk-discovered` — encountered a risk the plan didn't anticipate
+
+## Entries
+
+<!-- Append below — execute-agent appends, refine-agent may append on patches -->

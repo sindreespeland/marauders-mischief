@@ -1,0 +1,82 @@
+---
+session: {{SESSION_ID}}
+stage: integrate
+status: awaiting-approval
+generated: {{TIMESTAMP}}
+---
+
+# Integration: {{GOAL}}
+
+Final integration artifact. User reviews and approves commit, PR body, and `.brain/` writebacks.
+
+## Commit message
+
+```
+<type>(<scope>): <short description>
+
+<body — what changed and why>
+
+<Co-Authored-By line if relevant>
+```
+
+## PR body (if opening PR)
+
+### Summary
+- <bullet>
+- <bullet>
+
+### Test plan
+- [ ] <manual check>
+- [ ] <manual check>
+
+Closes #<n>[, #<m>, ...]
+<!--
+Auto-populated from session.md `issues:` field. Each phase has one issue
+in the submodule's GitHub repo (created by Stage 2b). This PR closes the
+phase issues it integrates. Omit if `issues:` is unset.
+-->
+
+
+## Proposed `.brain/` writebacks
+
+Each entry is a proposed append. User approves per-entry.
+
+### DECISIONS.md
+```
+## {{DATE}}: [<tag>] <decision title>
+**Decision:** <what was decided>
+**Rationale:** <why>
+**Alternatives considered:** <briefly>
+**Status:** active | experimental
+```
+
+### STACK.md
+<if new technical decision made>
+
+### DOMAIN.md
+<if new domain insight>
+
+### GLOSSARY.md
+<if new term encountered>
+
+### RISKS.md
+<if new risk identified>
+
+## Session-level summary
+
+- **Goal**: <restated>
+- **Phases shipped**: <N>
+- **Size (final)**: <S|M|L|XL — actual, not estimated>
+- **Budget used**: <$ amount>
+- **Duration**: <started → now>
+
+## Notable takeaways
+
+<2–4 bullets — what's worth remembering beyond the code>
+
+## User actions required
+
+- [ ] Review commit message
+- [ ] Review PR body (if applicable)
+- [ ] Approve/reject each `.brain/` writeback
+- [ ] `/approve integrate` to commit and apply approved writebacks

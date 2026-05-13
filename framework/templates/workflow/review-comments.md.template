@@ -1,0 +1,56 @@
+---
+session: {{SESSION_ID}}
+phase: {{PHASE_ID}}
+stage: review
+round: {{ROUND}}
+verdict: <approve | request-changes>
+generated: {{TIMESTAMP}}
+---
+
+# Review comments: {{PHASE_SLUG}} (round {{ROUND}})
+
+Quality review — fresh-context review-agent. Step 1: comments live in this file. Step 2: same comments posted to PR via `gh pr review`.
+
+## Verdict
+
+**<approve | request-changes>**
+
+Any `[blocker]` or `[must-fix]` → `request-changes`. Otherwise → `approve`.
+
+## Round 2+ acknowledgement
+
+For round 2 and later, list every prior round's comment and mark its current state before adding new comments:
+
+- `[resolved]` <one-line summary> — <commit / file:line where it was addressed>
+- `[still-open]` <one-line summary> — <why it's still open>
+- `[won't-fix-accepted]` <one-line summary> — refine-agent's reason: <reason>
+
+If round 1, skip this section.
+
+## Comments
+
+Each comment must carry exactly one category tag and cite a file:line.
+
+### `[blocker]` — production breakage, security flaw, data loss, contract violation
+
+- `<file>:<line>` — <issue> — <recommended fix>
+
+### `[must-fix]` — wrong behavior in declared scope, missing DoD item, broken test
+
+- `<file>:<line>` — <issue> — <recommended fix>
+
+### `[nit]` — style, naming, minor refactor (correctness unaffected)
+
+- `<file>:<line>` — <issue> — <suggestion>
+
+### `[idea]` — out-of-scope improvement, future work
+
+- `<file>:<line>` — <suggestion> — <why deferred>
+
+## CI status
+
+<read from CI if configured; "no CI configured" if not; "CI in progress (waited 10min, proceeding)" if timeout>
+
+## Notes
+
+<any cross-cutting observations not tied to a single line>

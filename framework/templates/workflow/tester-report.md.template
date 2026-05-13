@@ -1,0 +1,48 @@
+---
+session: {{SESSION_ID}}
+phase: {{PHASE_ID}}
+stage: tester
+round: {{ROUND}}
+verdict: <pass | fail>
+generated: {{TIMESTAMP}}
+---
+
+# Tester report: {{PHASE_SLUG}} (round {{ROUND}})
+
+Functional / behavior validation against realistic scenarios. Distinct from unit tests — exercises the feature as a user would.
+
+## Verdict
+
+**<pass | fail>**
+
+## Scenarios run
+
+For each scenario from plan.md §"Tester scenarios":
+
+### Scenario: <name>
+
+- **Invocation**: `<exact command / API call / UI action>`
+- **Expected**: <observable outcome from plan>
+- **Actual**: <what happened>
+- **Output**:
+  ```
+  <captured stdout / response body / error / screenshot path>
+  ```
+- **Result**: pass / fail
+
+## Edge probes
+
+Beyond plan-declared scenarios — what other inputs did you try?
+
+- <probe> — <result>
+
+## Failures (if any)
+
+For each failure: scenario, expected, actual, suspected root cause, file:line of suspect code.
+
+## Limits
+
+What this report does NOT cover:
+
+- <e.g. "visual regression — agent can't eyeball pixels">
+- <e.g. "load testing — out of scope for this phase">
