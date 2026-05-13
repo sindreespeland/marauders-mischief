@@ -1,0 +1,10 @@
+[project]
+name = "mar-memory"
+version = "0.1.0"
+description = "Knowledge capture pipeline — hooks, extraction, compilation, retrieval"
+requires-python = ">=3.12"
+dependencies = [
+    "claude-agent-sdk>=0.1.60",
+    "python-dotenv>=1.0.0",
+    "tzdata>=2024.1",
+]
