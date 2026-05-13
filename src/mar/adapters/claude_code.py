@@ -71,9 +71,20 @@ class ClaudeSettingsMerge(MergeStrategy):
         existing_hooks: dict[str, Any],
         framework_hooks: dict[str, Any],
     ) -> dict[str, Any]:
-        """Reconcile each hook array independently."""
+        """Reconcile each hook array independently.
+
+        Iteration order is deterministic: framework keys first (preserving the
+        spec's intentional hook order), then any user-only keys after in their
+        existing-dict order. Avoids `set(...)` iteration which is sensitive to
+        PYTHONHASHSEED and produces different output across runs.
+        """
+        ordered_keys: list[str] = list(framework_hooks)
+        for k in existing_hooks:
+            if k not in framework_hooks:
+                ordered_keys.append(k)
+
         result: dict[str, list[Any]] = {}
-        for hook_name in set(existing_hooks) | set(framework_hooks):
+        for hook_name in ordered_keys:
             user_entries = [
                 e
                 for e in existing_hooks.get(hook_name, [])
