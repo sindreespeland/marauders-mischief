@@ -6,7 +6,7 @@ A versioned, harness-agnostic development framework for AI-native software engin
 
 Built for Claude Code today; designed to support Codex CLI and Cursor in future releases.
 
-**Status:** Pre-release. v0.3.0 ships meta-planning v4 (strategist / author / skeptic) and the meta-plan-gate UX (revise + redirect).
+**Status:** Pre-release. v0.4.0 ships single-repo gh issue creation and drops the legacy service-organized layout — Stage 2b now actually creates GitHub issues against the repo's `origin` remote.
 
 ---
 
@@ -156,9 +156,10 @@ uv run --project ~/repos/marauders-mischief mar init
 - **v0.1** — `mar init`, Claude Code adapter, the workflow framework (v2)
 - **v0.2** — multi-role meta-research (workflow v3): parallel role-agents at Stage 2a with a mid-research briefing gate
 - **v0.3** — meta-planning v4: strategist / author / skeptic with named decomposition strategies + 4-option meta-plan gate (approve / iterate / revise / redirect)
-- **v0.4** — `mar update` (with conflict resolution), `mar status`, `mar doctor`
-- **v0.5** — Codex CLI adapter, Cursor adapter
-- **v0.6** — `mar update --auto-check` (optional auto-notify on session start)
+- **v0.4** — single-repo gh issue creation: Stage 2b creates real GitHub issues against `origin`; service-organized layout removed
+- **v0.5** — `mar update` (with conflict resolution), `mar status`, `mar doctor`
+- **v0.6** — Codex CLI adapter, Cursor adapter
+- **v0.7** — `mar update --auto-check` (optional auto-notify on session start)
 
 ## License
 
