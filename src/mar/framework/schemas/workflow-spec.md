@@ -1,4 +1,4 @@
-# mar-workflow — Development Session Framework (v6)
+# mar-workflow — Development Session Framework (v7)
 
 Custom AI-native development workflow for this project. Two-level decomposition (session → phases → stages), contract-shaped plans, fresh-context review + functional tester at Stage 5, 3-way iterate-able gates, plan.md as single source of truth.
 
@@ -8,7 +8,9 @@ Custom AI-native development workflow for this project. Two-level decomposition 
 
 **v5 addition (carried)**: Stage 1 (phase research) gets a 5-section structured output schema and a hypothesis-driven prompt — `research-agent` surfaces options, distills external API docs, finds reference patterns, carries inherited constraints, names open unknowns. The line between research and planning is enforced: research surfaces, phase-plan-agent decides. For L/XL phases or `deep` guidance, an optional `phase-research-skeptic-agent` runs a 1-round adversarial review. The phase research gate gets a 4-option menu (approve / iterate / revise meta-plan / reject) and fires in more modes — `normal` mode now gates L/XL phase research, not just `interactive`. `/mar:revise` extends to be valid at the phase research gate, routing to meta-plan iteration.
 
-**v6 addition**: Stage 2c (phase planning) gets the strategist-author-skeptic pattern at per-phase grain. `phase-plan-agent` is renamed to `phase-plan-author-agent` (3 modes: draft/refine/iterate) and consumes the v0.5 5-section research properly — picks libraries from research's landscape, uses external API surface to inform contracts, adapts research's reference patterns, carries inherited constraints, passes open unknowns through as `[QUESTION]` marks. A new `phase-plan-skeptic-agent` runs adversarial fresh-context review with verdict + categorized comments; up to 2 internal refine rounds before the user-facing phase plan gate fires. The implementation strategy catalogue gains 3 AI-native entries (`eval-first`, `prompt-first`, `tool-by-tool`); plan.md.template gains 3 optional sections for AI/agentic phases (LLM/Model decisions, Eval matrix, Prompt design). The phase plan gate gets a 5-option menu (approve / iterate / revise research / revise meta-plan / reject). `/mar:revise` extends further: at phase plan gate, target can be `research` (back up to phase research) or `meta-plan` (back up further).
+**v7 addition**: Stage 3 (Execute) gets step-decomposition. The phase plan declares N build steps (sub-todos) in a new `## Build steps` section, populated by `phase-plan-author-agent` in alignment with the chosen Implementation strategy. Each step is dispatched to a fresh `execute-step-agent` (renamed from `execute-agent`) — bounded context per step, lossless state passed forward via structured `step-N-summary.md` files. `/mar:ship` orchestrates: dispatch → optional `Verify` command check → retry on fail (cap 3) → advance. The motivating problem is long-running execute agents accumulating context until working state degrades; per-step fresh dispatch keeps every agent's context small. New always-on safeguard: `execute-step-wall hit` (a single step's internal iteration cap exhausted). `phase-plan-skeptic-agent` gains 6 checks on Build steps quality (populated, sized, ordered to strategy, scope ⊆ plan §Scope, output state concrete, AI strategies declare Verify). No new commands, no gate changes — only the engine of execute changes.
+
+**v6 addition (carried)**: Stage 2c (phase planning) gets the strategist-author-skeptic pattern at per-phase grain. `phase-plan-agent` is renamed to `phase-plan-author-agent` (3 modes: draft/refine/iterate) and consumes the v0.5 5-section research properly — picks libraries from research's landscape, uses external API surface to inform contracts, adapts research's reference patterns, carries inherited constraints, passes open unknowns through as `[QUESTION]` marks. A new `phase-plan-skeptic-agent` runs adversarial fresh-context review with verdict + categorized comments; up to 2 internal refine rounds before the user-facing phase plan gate fires. The implementation strategy catalogue gains 3 AI-native entries (`eval-first`, `prompt-first`, `tool-by-tool`); plan.md.template gains 3 optional sections for AI/agentic phases (LLM/Model decisions, Eval matrix, Prompt design). The phase plan gate gets a 5-option menu (approve / iterate / revise research / revise meta-plan / reject). `/mar:revise` extends further: at phase plan gate, target can be `research` (back up to phase research) or `meta-plan` (back up further).
 
 **Rollout state**: Step 1 is implemented — agent-only execution against the local repo. Step 2 (issue/PR creation, worktree-per-phase, agents posting to PR, hard-block on `gh` failures during the run) remains deferred.
 
@@ -114,6 +116,7 @@ Gates: `research`, `meta-research` (v3), `meta-plan`, `issue-scaffolding`, `plan
 - **tester-fail after cap** — tester-agent ↔ refine-agent loop hit its 2-round cap
 - **phase-research-wall hit** (v5) — phase-research-skeptic-agent flagged a `[blocker]` and research-agent's 1-round refine didn't address it convincingly
 - **phase-plan-review-wall hit** (v6) — phase-plan-skeptic-agent round 2 still verdicts `request-changes` after author refine
+- **execute-step-wall hit** (v7) — a single build step's internal iteration cap (3) was exhausted (verify command kept failing after re-dispatch). Surfaces step index + failed verify output.
 - `[QUESTION]` present on `synthesis.md` in autonomous mode (mid-research auto-pass requires zero unresolved questions)
 - `[QUESTION]` present on plan in autonomous mode
 - **gh failure** (Step 2) — hard block on issue/PR create or edit failure
@@ -182,7 +185,7 @@ All agents are **Opus 4.7**. Thinking spectrum: `medium / high / xhigh / max`. N
 | **meta-plan-strategist-agent** | high | picks a decomposition strategy from the catalogue, writes `meta-plan-strategy.md` with alternatives (v4) |
 | **meta-plan-author-agent** | max | writes `meta-plan.md` against the chosen strategy (renamed from `meta-plan-agent`); supports `draft` / `refine` / `iterate` modes (v4) |
 | **meta-plan-skeptic-agent** | xhigh | adversarial fresh-context review of the meta-plan; verdict + `[blocker]`/`[must-fix]`/`[nit]` comments (v4) |
-| execute-agent | xhigh | implement the plan |
+| **execute-step-agent** | **xhigh** | implements ONE build step per fresh-context dispatch. Reads plan + prior step summaries + own step description. Emits structured step-N-summary.md. Bounded context — never accumulates state across steps. (v7 — renamed from `execute-agent`) |
 | test-agent | medium | run declared Test matrix |
 | refine-agent | high | patch failures + PR comments |
 | simplify-agent | medium | cleanup within scope |
@@ -246,7 +249,8 @@ ops/workflow/
     issue-body.md.template      # derived from plan.md (Step 1 local; Step 2 = GitHub issue body)
     review-comments.md.template # review-agent output (local mode)
     tester-report.md.template   # tester-agent output (local mode)
-    deviations.md.template      # execute-agent's structured deviation log
+    deviations.md.template      # execute-step-agent's structured deviation log
+    step-summary.md.template    # v7 — structured handoff between build steps
     verification.md.template    # narrowed: pass/fail adherence + DoD evidence
     phase-summary.md.template
     integration.md.template
@@ -288,7 +292,11 @@ sessions/
       plan.md                   # canonical
       issue-body.md             # derived from plan.md
       progress.md               # gitignored
-      deviations.md             # tracked — execute-agent's deviation log
+      build-steps/              # v7 — per-step summary files
+        step-1-summary.md
+        step-2-summary.md
+        ...
+      deviations.md             # tracked — execute-step-agent's deviation log (cross-step rollup)
       test-report.md
       simplify-report.md
       verification.md

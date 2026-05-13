@@ -30,13 +30,96 @@ Kick off the v2 build pipeline for the current phase. Sequential build loop, the
 
 If any precondition fails, state the reason and stop.
 
-## Step 2 — Build loop (sequential, fresh sub-agents)
+## Step 2 — Build loop (per-step execute, then sequential build stages)
 
-For sizes S / M / L / XL, the build loop is the same set of stages. Each stage = fresh sub-agent invocation via the Task tool.
+For sizes S / M / L / XL, the build loop runs:
+
+1. **Step-by-step execute** (v7) — one fresh `execute-step-agent` dispatch per declared build step.
+2. **Sequential build stages** — test → refine → simplify → re-test → pre-PR verify. Each is a fresh sub-agent.
+
+### Step 2.1 — Per-step execute (v7)
+
+Read `phases/<phase-id>/plan.md` and parse its `## Build steps` section. You'll get N step descriptions.
+
+For each step in order (step_index from 1 to N):
+
+```
+iteration = 0
+CAP = 3
+
+while iteration < CAP:
+  Print breadcrumb:
+    [session: <id> | phase: <phase-id> | step <N>/<total>: <step name> | iteration <iteration+1>]
+
+  Update session.md: current_stage: execute, last_activity: now.
+
+  Dispatch execute-step-agent via Task with:
+    - session_id, phase_id, plan_path
+    - step_index (this loop's value)
+    - step_description (the plan's "### Step N" block, verbatim)
+    - prior_summaries = [build-steps/step-1-summary.md, ..., build-steps/step-(N-1)-summary.md]
+    - failure_context (only on iteration > 0 — see below)
+
+  Wait for the agent to return.
+
+  Read the agent's return status:
+    - status: paused (manual step) → surface, stop the whole /mar:ship run
+    - status: replan-needed → surface options (see "Replan-needed handling" below), stop
+    - status: complete → continue to verify check
+
+  Verify check:
+    Parse the step description for an optional "Verify:" line.
+    If absent: break (advance to next step).
+    If present:
+      Run the declared verify command via Bash.
+      Parse acceptance criterion against output.
+      If pass:
+        Append "## Verify result" → "pass" + output snippet to step-N-summary.md.
+        break (advance to next step).
+      If fail:
+        iteration += 1
+        if iteration == CAP:
+          Fire `execute-step-wall hit` safeguard. See "Safeguards" at bottom.
+          Stop the /mar:ship run.
+        else:
+          Construct failure_context with:
+            - prior step-N-summary.md path
+            - verify command + output (truncated to ~50 lines)
+            - one-line "what didn't pass"
+          Continue the while loop (re-dispatch execute-step-agent with failure_context).
+```
+
+After all N steps complete (the for-loop exits without an early-stop), advance to Step 2.2.
+
+#### Replan-needed handling (mid-step)
+
+If any step returns `status: replan-needed`, halt the build loop and surface:
+
+```
+[session: <id> | phase: <phase-id> | step <N>: replan-needed]
+The execute-step-agent flagged that the build steps may be wrong.
+Step <N>'s reason: <agent's reason>
+Proposed delta: <agent's proposed-delta>
+
+Options:
+  /mar:iterate plan "<note about what's wrong>"
+       → back up to plan gate; phase-plan-author re-decomposes Build steps
+  /mar:revise research "<note>"
+       → back up further if research missed context
+  /mar:revise meta-plan "<note>"
+       → back up further still if phase scope from meta-plan was wrong
+  /mar:reject plan
+       → discard plan, start over
+```
+
+Update session.md: `current_stage: plan`, `status: awaiting-approval`. Do NOT continue to Step 2.2.
+
+### Step 2.2 — Sequential build stages (test → refine → simplify → verify)
+
+After all build steps complete, run the existing build stages. Each stage = fresh sub-agent invocation via Task tool.
 
 | Stage | Agent | When |
 |---|---|---|
-| execute | execute-agent | always |
 | test | test-agent | always |
 | refine | refine-agent | only if test-agent reported failures (≤2 cycles) |
 | simplify | simplify-agent | size ≥ M |
@@ -49,7 +132,7 @@ For each stage:
    [session: <id> | phase: <phase-id> | stage: <prev> → <stage>]
    ```
 2. Update `session.md`: `current_stage: <stage>`, `last_activity: now`.
-3. Dispatch the agent with `session_id`, `phase_id`, `plan_path`, plus stage-specific paths.
+3. Dispatch the agent with `session_id`, `phase_id`, `plan_path`, plus stage-specific paths. Include `phases/<phase-id>/build-steps/` as input so the agent can see what each step delivered.
 4. Receive return:
    - `status: complete` → next stage
    - `status: paused` (manual step) → surface, stop
@@ -177,6 +260,7 @@ These pause regardless of autonomy:
 - Scope violation (PreToolUse hook fired)
 - Test-fail after refine loop exhausted (build loop)
 - Replan requested
+- **execute-step-wall hit** (v7) — a single step's internal iteration cap (3) was exhausted. Surfaces step number + failed verify command output.
 - **Review-wall** (Stage 5 review cap exhausted)
 - **Tester-fail-cap** (Stage 5 tester cap exhausted)
 - Unresolved `[QUESTION]` on plan in autonomous mode

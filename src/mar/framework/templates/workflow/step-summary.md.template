@@ -1,0 +1,61 @@
+---
+session: {{SESSION_ID}}
+phase: {{PHASE_ID}}
+step: {{STEP_INDEX}}
+generated: {{GENERATED}}
+status: {{STATUS}}
+---
+
+# Step {{STEP_INDEX}}: {{STEP_NAME}}
+
+## What got built
+
+<bullets of concrete file changes — created / modified / deleted. Include
+paths. Brief — one bullet per file or per coherent unit of change.>
+
+- Created `<path>` — <one-line purpose>
+- Modified `<path>` — <one-line change>
+
+## Decisions made within the step
+
+<any [DECIDED]-shaped choices the agent had to make that weren't pre-specified
+in the plan — internal naming, struct shape, helper function placement, library
+call patterns. Future steps inherit these as if they were on the plan.>
+
+- **[DECIDED]** <decision> — <one-line rationale>
+- **[DECIDED]** <decision> — <rationale>
+
+(If none, write `_None — followed the plan as written._`)
+
+## Deviations from planned scope
+
+<paths the step touched that were outside its declared step scope but inside
+the plan's full §Scope. Empty if none.>
+
+- `<path>` — <why it was touched>
+
+(If significant deviations, also append a one-line entry to phase-level
+`deviations.md`. If none, write `_None._`)
+
+## State for the next step
+
+<one-paragraph: what the next step can rely on. Concrete:
+- Class/function names that exist and how to use them
+- File layout choices made
+- Test fixtures or eval data scaffolding established
+- Library client instantiation patterns
+
+A future agent should read this and know what's available without re-reading
+your code.>
+
+## Verify result (if declared)
+
+<only populated if the step's plan description included a `Verify` command,
+and the orchestrator has run it. Otherwise: `_No verify command declared._`>
+
+**Command:** `<command from plan>`
+**Result:** pass | fail
+**Output snippet:**
+```
+<short relevant output>
+```

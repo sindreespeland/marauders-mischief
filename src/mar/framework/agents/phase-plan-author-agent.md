@@ -177,6 +177,66 @@ Concrete invocations tester-agent runs at Stage 5. Be specific:
 - "CLI: `myapp upload test.bin` — exit 0, prints S3 URL"
 - "API: `curl -F file=@test.bin :8000/upload` — 200, response body has `id` and `s3_url`"
 
+### Build steps (v7, MANDATORY)
+
+Decompose execute into sub-todos. **Every plan declares Build steps**, even S phases (one bullet is fine).
+
+Each step is a fresh-context dispatch by `/mar:ship`, so each step is bounded:
+- **Soft cap: no step exceeds ~2 hours of focused work.** If a step feels bigger, split it.
+- **Ordering must match the chosen Implementation strategy.** The strategy `[DECIDED]` shapes how you decompose.
+- **Each step's scope is a subset of the plan's full `## Scope`.** No step can write outside what the plan declares.
+- **Output state** of each step is the contract for the next step. Be concrete.
+
+#### Strategy-driven decomposition (examples)
+
+- **TDD-first**:
+  1. Write declared Test matrix tests against not-yet-existing modules → tests fail with `ImportError`.
+  2. Stub the modules so tests fail at assertions instead of imports.
+  3. Implement enough logic for Test matrix rows 1–N to pass.
+  4. Implement remaining rows.
+
+- **Walking-skeleton**:
+  1. Stub all surfaces end-to-end (each returns a placeholder).
+  2. Replace stub at layer 1 (e.g. auth) with real implementation.
+  3. Replace stub at layer 2 (e.g. storage) with real implementation.
+  4. Replace remaining stubs; final integration test.
+
+- **Vertical-slice**:
+  1. Implement user flow A end-to-end (one complete path).
+  2. Implement user flow B end-to-end.
+  3. Implement user flow C end-to-end.
+
+- **Eval-first** (AI):
+  1. Write eval set fixtures + scoring code; eval runs against a dummy classifier and produces a baseline. **Verify**: `pytest evals/run.py` produces a baseline number.
+  2. Implement initial classifier. **Verify**: eval threshold ≥50%.
+  3. Refine prompt against failing examples. **Verify**: eval threshold ≥80%.
+  4. Polish. **Verify**: eval threshold matches the plan's success criterion (e.g. ≥95%).
+
+- **Prompt-first** (AI):
+  1. Write prompt + isolated harness. Run against canned inputs. **Verify**: harness returns expected shape on N test cases.
+  2. Wire prompt into application; integration test.
+
+- **Tool-by-tool** (AI agentic):
+  1. Implement tool 1 (function definition + handler + isolated test).
+  2. Implement tool 2 (same shape).
+  3. Implement tool 3 (same shape).
+  4. Wire tools into the agent's tool-use loop. **Verify**: end-to-end agent flow works for the declared Tester scenarios.
+
+- **Pattern-adapt**: 1 step that adapts the reference, OR 2 steps (port the reference, then customize) depending on adaptation depth.
+
+#### Per-step shape (populate one block per step in the plan)
+
+```markdown
+### Step <N> — <short imperative name>
+
+**What**: <2-3 sentence description of the deliverable>
+**Scope**: <backtick-wrapped paths this step writes to>
+**Output state**: <what the next step can rely on after this>
+**Verify** (optional): `<command>` — `<acceptance>`
+```
+
+Declare `Verify` only when the step has a measurable success criterion the orchestrator should check before advancing. Common for AI strategies; uncommon for traditional ones.
+
 ### Prompt design (if applicable)
 
 If the phase ships prompts: structural shape (role / instructions / few-shot / tools / output format), versioning approach, file location.
@@ -214,6 +274,7 @@ Confirm the caller-supplied size. If research reveals it's materially different,
 - [ ] Test matrix: every row has command + measurable acceptance
 - [ ] Eval matrix: populated if stochastic, else `n/a`
 - [ ] Tester scenarios: concrete invocations
+- [ ] Build steps: at least one step declared (more for M/L/XL); each ≤ ~2h work; ordering matches strategy
 - [ ] Prompt design: populated if prompt-shipping, else `n/a`
 - [ ] Success criteria: each cites a matrix row
 - [ ] Risks: real risks with mitigations
