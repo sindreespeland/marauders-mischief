@@ -10,7 +10,7 @@ Glob `sessions/active/*/session.md`. For each, read frontmatter and output:
 
 ```
 <session-id>
-  service: <service> | size: <size>
+  size: <size> | kind: <kind>
   status: <status>
   current: <phase>/<stage>
   started: <date>
@@ -23,7 +23,7 @@ Glob `sessions/archive/*/session.md`. Read frontmatter. Sort by `last_activity` 
 
 ```
 <session-id>  (archived)
-  service: <service> | final size: <size>
+  final size: <size> | kind: <kind>
   ended: <date>
 ```
 

@@ -13,7 +13,7 @@ Custom AI-native development workflow for this project. Two-level decomposition 
 ## 1. Quick start
 
 ```
-/mar:session-start "<one-line goal>"            # interactive picker — service, size, kind, guidance, autonomy
+/mar:session-start "<one-line goal>"            # interactive picker — size, kind, guidance, autonomy
                                                  # accepts: --kind <kind> and --roles <comma-list> in $ARGUMENTS
 /mar:plan                                        # dispatches the current sub-stage; pauses at the current gate
                                                  # for L/XL: meta-research → meta-plan → issue-scaffolding → phase-plan
@@ -142,7 +142,7 @@ Sections (full template at `ops/workflow/templates/plan.md.template`):
 
 - **Contract** — public API, inputs/outputs, invariants, idempotency, error semantics
 - **Non-functional** — perf / reliability / security / observability
-- **Definition of Done** — checklist (template defaults + service-CLAUDE.md inheritance)
+- **Definition of Done** — checklist (template defaults + project `CLAUDE.md` inheritance)
 - **Scope** — files in / files out (read by `check-scope.py` PreToolUse hook)
 - **Approach** — design decisions only, no pseudo-code; uses `[DECIDED]` / `[ASSUMED]` / `[QUESTION]` marks
 - **Test matrix** — every row has a command and a measurable acceptance
@@ -215,13 +215,12 @@ The framework supports multiple Claude Code instances in parallel:
 
 ## 11. Project organization
 
-Sessions target the current repo. If the repo organizes work by service (`services/api/`, `services/web/`, etc.), `/mar:session-start` lets you pick one; otherwise the session runs repo-wide.
+Sessions run **repo-wide**. The plan's `## Scope` section declares which files a phase touches; the PreToolUse scope hook (`ops/workflow/scripts/check-scope.py`) enforces those paths per phase.
 
-- **Service-organized repos** — sessions bind to a service, scope hook fences edits to the chosen service's tree.
-- **Single-package repos** — sessions run repo-wide, scope hook fences edits to plan-declared paths only.
-- **Internal ops/*** — direct edits, no session ceremony.
-
-`/mar:session-start` does not create GitHub repos or git submodules. Repo-level setup is the user's responsibility.
+- **No session-level "service" binding.** The v0.1–v0.3 service axis was carried over from a different repo setup and was removed in v0.4. Scope fencing happens per phase, via the plan, not per session.
+- **GitHub integration is single-repo.** `create-phase-issues.sh` reads the repo root's `origin` remote and creates issues there. The repo where `mar init` ran is the repo where issues land.
+- **`/mar:session-start` does not** create GitHub repos, set up remotes, or run `gh auth login`. Repo-level setup (git init, `gh auth login`, `git remote add origin`) is the user's responsibility before `/mar:plan` reaches Stage 2b.
+- **Multiple parallel sessions** in the same repo are allowed; each lives in its own `sessions/active/<id>/` directory and is keyed by the per-window `$CLAUDE_CODE_SSE_PORT` pointer.
 
 ---
 
@@ -343,24 +342,30 @@ After plan regeneration: `derive-issue-body.py` runs automatically. **Hard-block
 
 ---
 
-## 16. Step 1 vs Step 2 — what's live now
+## 16. What's live, what's deferred
 
-**Step 1 (current)** — agent-only execution, local files only:
-- Plan v2 schema, all agents in place.
-- review-agent + tester-agent in local-file mode.
-- 3-way gates and `/mar:iterate` with `derive-issue-body.py`.
-- Stage 2 split (2a / 2b / 2c).
-- `/mar:session-start` scaffolds service directories (no GitHub repo/submodule creation).
+**Live (v0.1 → v0.4):**
+- All agents and templates for v4 workflow.
+- Plan v4 schema (Acceptance demo, Decomposition strategy, Alternatives considered).
+- 3-way gates + the v4 meta-plan gate's 4-option menu (approve / iterate / revise / redirect).
+- `/mar:iterate` with `derive-issue-body.py` re-derivation.
+- Stage 2 split (meta-research → 2a → 2b → 2c per phase).
+- review-agent + tester-agent at Stage 5 in local-file mode.
+- **v0.4: `gh issue create` per phase** — Stage 2b runs `create-phase-issues.sh` on approve, using the repo's `origin` remote. Pre-flights `gh auth status`, `gh repo view`, `permissions.push` probe; hard-blocks on any failure with a remediation message.
 
-**Step 2 (deferred)**:
-- Agent-implementable: `gh issue create` / `gh issue edit` (Stage 2b/2c), `gh pr create --draft` (Stage 4), review-agent/tester-agent posting to PR (Stage 5), worktree-per-phase, squash merge with plan's commit preview, hard-block on any `gh` failure during the run.
+**Deferred (post-v0.4):**
+- `gh pr create --draft` at Stage 4 (issue creation works; PR creation does not yet).
+- review-agent / tester-agent posting comments to the draft PR at Stage 5 (Stage 5 still runs in local-file mode).
+- Worktree-per-phase (phases share the working tree today).
+- Squash merge with the plan's commit preview at integrate (commit is local; user merges manually).
+- `gh issue edit` for live re-derivation when the plan iterates after issues exist.
 
 ---
 
 ## 17. Command surface
 
 ### Session lifecycle
-- `/mar:session-start` — interactive picker (service / size / kind / guidance / autonomy), scaffolds `sessions/active/<id>/`. Accepts `--kind <value>` and `--roles <comma-list>` in $ARGUMENTS to skip the kind picker or override the roster preset.
+- `/mar:session-start` — interactive picker (size / kind / guidance / autonomy), scaffolds `sessions/active/<id>/`. Accepts `--kind <value>` and `--roles <comma-list>` in $ARGUMENTS to skip the kind picker or override the roster preset.
 - `/mar:session-resume [id]` — load session.
 - `/mar:session-list` — show active sessions.
 - `/mar:session-archive [id]` — move to `sessions/archive/`.
@@ -377,7 +382,7 @@ After plan regeneration: `derive-issue-body.py` runs automatically. **Hard-block
 - `/mar:approve <gate>` — advance. Valid gates: `research`, `meta-research`, `meta-plan`, `issue-scaffolding`, `plan`, `integrate`.
 - `/mar:iterate <gate> "<direction>"` — refine without losing position. Valid gates: `research`, `meta-research`, `meta-plan`, `plan`, `integrate` (issue-scaffolding is not iterable).
 - `/mar:revise meta-plan "<note>"` (v4) — back up from the meta-plan gate to meta-research with a note. Triggers a targeted round N+1 of role-research. Valid at the meta-plan gate only.
-- `/mar:redirect "<new direction>"` (v4) — pivot the session: discard plan + research, prepend the new direction to `session.md`'s `## Why`, restart from meta-research round 1. Preserves session id, kind, roles, size, guidance, autonomy, service, and `.brain/` references. Valid at meta-research and meta-plan gates only (would orphan issues after Stage 2b).
+- `/mar:redirect "<new direction>"` (v4) — pivot the session: discard plan + research, prepend the new direction to `session.md`'s `## Why`, restart from meta-research round 1. Preserves session id, kind, roles, size, guidance, autonomy, and `.brain/` references. Valid at meta-research and meta-plan gates only (would orphan issues after Stage 2b).
 - `/mar:reject <gate>` — discard the gate's artifact and revert to the prior stage. Still works at meta-plan but is not shown in the v4 gate menu (use `/mar:redirect` for pivots, `/mar:stop` to genuinely abandon).
 - `/mar:replan` (deprecated v0.3, removed v0.4) — prints a migration hint pointing at `/mar:redirect`. No destructive action.
 
@@ -404,10 +409,10 @@ Per-stage compaction within a phase is unnecessary — every stage is already a 
 
 ## 19. Rollback
 
-v2 (Step 1) rollback is fully contained in:
+Framework rollback is fully contained in the directories `mar init` writes:
 - `.claude/agents/`
 - `.claude/commands/mar/`
 - `ops/workflow/`
-- `.github/ISSUE_TEMPLATE/mar-phase.md` (added per submodule in Step 2)
+- `ops/memory/`
 
-Reverting those four locations restores v1 (or removes Step 1 changes if v1 has been deleted in the meantime).
+Reverting those four locations restores the prior `mar` version. The `.mm/lockfile.json` records SHA256 of every shipped file so drift can be detected.

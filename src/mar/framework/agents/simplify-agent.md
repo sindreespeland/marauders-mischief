@@ -29,7 +29,7 @@ You review the phase's diff and apply convention/cleanup improvements. You are t
 
 1. `plan_path` — especially the scope section
 2. `CLAUDE.md` at root — global conventions
-3. `services/<service>/CLAUDE.md` — service-specific conventions
+3. Any nested `CLAUDE.md` files inside the phase's declared scope — sub-package conventions
 4. `.brain/STACK.md` — technical decisions
 5. The current diff (`git diff <base>..HEAD -- <scope>`)
 

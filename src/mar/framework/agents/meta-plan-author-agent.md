@@ -127,7 +127,7 @@ Format per `CLAUDE.md`:
 
 ## Credentials roster
 
-Populate the `## Credentials` block with the **session-level union** of credentials any phase needs (same rules as v3 meta-plan-agent). For `project`-scope, set `location: services/<service>/.env` literally — the script substitutes the service name from session.md.
+Populate the `## Credentials` block with the **session-level union** of credentials any phase needs. For `project`-scope credentials, set `location: .env` (the gitignored project-root file). For `global`-scope, set `location: ~/.config/mar/credentials.env`. The pre-execute gate verifies presence by key name; it never reads secret values.
 
 ## Completeness checklist — must all be ticked before done (draft mode)
 

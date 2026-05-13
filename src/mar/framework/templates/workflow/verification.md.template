@@ -25,7 +25,6 @@ No `concerns` middle ground. Concerns are review-agent's job.
 
 - All changed files within plan §Scope: <yes / no — list deltas if any>
 - No files in plan §"WILL NOT touch" list were modified: <yes / no>
-- Submodule boundary respected (writes only inside `submodule_boundary` from session.md): <yes / no>
 
 ## Definition of Done
 

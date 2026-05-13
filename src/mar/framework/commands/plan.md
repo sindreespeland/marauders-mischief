@@ -82,7 +82,7 @@ Read `roles:` from session.md (comma-separated list set at session-start). Split
 | `ux` | `ux-research-agent` |
 | `ops` | `ops-research-agent` |
 
-Common inputs to every wave-1 agent: `session_id`, `goal` (from session.md), `kind`, `service`, `round: 1`, `pre_research_direction` (if any, passed as `additional_direction`).
+Common inputs to every wave-1 agent: `session_id`, `goal` (from session.md), `kind`, `round: 1`, `pre_research_direction` (if any, passed as `additional_direction`).
 
 Wait for all wave-1 tasks to complete. Each must have written `meta-research/round-1/<role>.md`.
 
@@ -253,7 +253,7 @@ For each phase in meta-plan:
 ### Stage 2c — Phase plan
 
 Dispatch `phase-plan-agent`:
-- inputs: session_id, phase_id, goal, size, guidance, service, research_path, meta_plan_path (if exists)
+- inputs: session_id, phase_id, goal, size, guidance, research_path, meta_plan_path (if exists)
 - output: `sessions/active/<id>/phases/<phase_id>/plan.md`
 
 After phase-plan-agent returns successfully, **derive the issue body**:

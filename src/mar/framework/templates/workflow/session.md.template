@@ -1,6 +1,5 @@
 ---
 id: {{SESSION_ID}}
-service: {{SERVICE}}
 goal: {{GOAL}}
 size: {{SIZE}}
 kind: {{KIND}}
@@ -26,7 +25,6 @@ last_activity: {{STARTED}}
 
 ## Links
 
-- Service: `services/{{SERVICE}}/`
 - Related sessions: <none | list>
 - Related `.brain/` entries: <list of relevant files>
 

@@ -1,27 +1,25 @@
 #!/usr/bin/env bash
 # Create one GitHub issue per phase in the session's meta-plan, in the
-# submodule's GitHub repo (never the parent monorepo).
+# GitHub repo this repo's `origin` remote points at.
 #
 # Per durable workflow policy:
 #   - Issues are session input; PRs are session output.
-#   - Issues live in the submodule's GitHub repo, resolved from
-#     services/<service>/.git remote — never the parent monorepo's.
+#   - Issues live in the repo's own GitHub origin remote.
 #   - Hard-block on any failure (gh auth, repo missing, issue:write denied).
 #
 # Resolution flow:
 #   1. Pre-flight: `gh auth status`. Refuse if not authenticated.
-#   2. Read session.md `service:` field, resolve services/<service>/.git remote
-#      to <owner>/<repo>.
+#   2. Resolve <owner>/<repo> from `git remote get-url origin` at the repo root.
 #   3. Pre-flight: `gh repo view <owner>/<repo>` confirms existence + access.
-#   4. Pre-flight: probe issue:write by attempting a no-op `gh api` call;
-#      surface fine-grained-PAT scope errors with a clear remediation message.
+#   4. Pre-flight: probe issue:write via permissions.push; surface PAT scope
+#      errors with a clear remediation message.
 #   5. For each phase listed in proposed-issue-bodies.md:
 #        - Generate per-phase title (from "## phase-N — slug" header)
 #        - Use the phase's body section as `--body-file` for `gh issue create`
 #        - Append the resulting issue number to session.md (`issues:` field) and
 #          to the phase's plan.md frontmatter (`issue:`).
 #
-# Stdlib bash + gh + jq + python3 (for plan.md frontmatter editing). No deps.
+# Stdlib bash + gh + python3 (for plan.md frontmatter editing). No deps.
 #
 # Usage: create-phase-issues.sh --session <session-id>
 #        create-phase-issues.sh --session <session-id> --dry-run
@@ -57,28 +55,12 @@ if [[ ! -f "$PROPOSED" ]]; then
   exit 1
 fi
 
-# --- Resolve service + submodule remote -------------------------------------
+# --- Resolve owner/repo from the repo root's origin remote ------------------
 
-SERVICE="$(awk -F': *' '/^service:/{print $2; exit}' "$SESSION_MD" | tr -d '"' | tr -d "'")"
-if [[ -z "$SERVICE" ]]; then
-  echo "create-phase-issues: session.md has no 'service:' field" >&2
-  exit 1
-fi
-
-SUBMODULE_DIR="$ROOT/services/$SERVICE"
-if [[ ! -d "$SUBMODULE_DIR" ]]; then
-  echo "create-phase-issues: services/$SERVICE/ not found" >&2
-  exit 1
-fi
-if [[ ! -e "$SUBMODULE_DIR/.git" ]]; then
-  echo "create-phase-issues: services/$SERVICE/ is not a git repo (submodule not initialized?)" >&2
-  exit 1
-fi
-
-REMOTE_URL="$(git -C "$SUBMODULE_DIR" remote get-url origin 2>/dev/null || true)"
+REMOTE_URL="$(git -C "$ROOT" remote get-url origin 2>/dev/null || true)"
 if [[ -z "$REMOTE_URL" ]]; then
-  echo "create-phase-issues: services/$SERVICE/ has no 'origin' remote configured" >&2
-  echo "  → fix: cd services/$SERVICE && git remote add origin git@github.com:<owner>/<repo>.git" >&2
+  echo "create-phase-issues: repo at $ROOT has no 'origin' remote configured" >&2
+  echo "  → fix: git remote add origin git@github.com:<owner>/<repo>.git" >&2
   exit 1
 fi
 
@@ -86,6 +68,7 @@ fi
 OWNER_REPO="$(echo "$REMOTE_URL" | sed -E 's#.*github\.com[:/]([^/]+/[^/]+)(\.git)?/?$#\1#' | sed -E 's#\.git$##')"
 if [[ -z "$OWNER_REPO" || "$OWNER_REPO" == "$REMOTE_URL" ]]; then
   echo "create-phase-issues: could not parse owner/repo from remote: $REMOTE_URL" >&2
+  echo "  → expected git@github.com:<owner>/<repo>.git or https://github.com/<owner>/<repo>(.git)" >&2
   exit 1
 fi
 
@@ -115,8 +98,6 @@ ISSUE_PROBE="$(gh api "repos/$OWNER_REPO" -q .permissions.push 2>/dev/null || ec
 # Each section becomes one issue with title "[<phase-id>] <slug>" and body
 # the section's content.
 
-PHASE_IDS=()
-PHASE_TITLES=()
 PHASE_BODIES_DIR="$(mktemp -d)"
 trap 'rm -rf "$PHASE_BODIES_DIR"' EXIT
 

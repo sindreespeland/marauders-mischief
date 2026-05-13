@@ -19,6 +19,9 @@ knowledge/
 # Session in-progress artifacts
 sessions/active/*/phases/*/progress.md
 
+# Project-scope credentials (verified-by-presence only; never committed)
+.env
+
 # Python bytecode (in case the project doesn't already ignore it)
 __pycache__/
 *.py[cod]
