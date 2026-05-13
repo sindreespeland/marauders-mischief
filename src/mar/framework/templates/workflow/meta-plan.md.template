@@ -9,8 +9,12 @@ generated: {{TIMESTAMP}}
 
 ## Completeness
 - [ ] Goal restated concisely
+- [ ] Acceptance demo populated
+- [ ] Decomposition strategy named (matches strategy.md)
+- [ ] Alternatives considered carried from strategy.md
 - [ ] Success criteria declared (session-level)
 - [ ] Phases decomposed with dependencies
+- [ ] Phase ordering matches the chosen strategy
 - [ ] Risks identified with mitigations
 - [ ] Credentials roster populated (or explicit `none`)
 - [ ] Size confirmed or adjusted
@@ -19,6 +23,26 @@ generated: {{TIMESTAMP}}
 ## Session goal
 
 <1–3 sentences>
+
+## Acceptance demo
+
+<one concrete paragraph: "When the session is done, the user/system does X
+and observes Y." Not abstract success signals — a literal demo script if
+applicable. The integrate-agent checks the final state against this.>
+
+## Decomposition strategy
+
+**[DECIDED]** Strategy: `<name from catalogue>`.
+<one-paragraph rationale tying the chosen phases to that strategy. Do not
+relitigate the choice — meta-plan-strategist-agent owned that. Just narrate
+how the phases below follow from it.>
+
+## Alternatives considered
+
+<carry forward from meta-plan-strategy.md — the rejected strategies and
+why they weren't chosen. Light editing is fine; do not change the strategist's
+calls. This block exists so the human reviewer (and skeptic) can engage
+with the framing, not just the phases.>
 
 ## Success criteria (session-level)
 

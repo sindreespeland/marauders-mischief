@@ -44,9 +44,14 @@ If user wants to refine without discarding, point them at `/mar:iterate <gate> "
 
 ### meta-plan
 
-1. Move `meta-plan.md` → `meta-plan.md.rejected-<timestamp>`.
-2. Update session.md: `current_stage: meta-research`, `status: in-progress`. (The next /mar:plan will re-run meta-research — the existing `meta-research/synthesis.md` is reused unless meta-research itself is also rejected.)
-3. Log timeline.
+1. Move the plan + all sidecars in one timestamp sweep (use the same `<ts>`):
+   - `meta-plan.md` → `meta-plan.md.rejected-<ts>`
+   - `meta-plan-strategy.md` → `meta-plan-strategy.md.rejected-<ts>`
+   - `meta-plan-review.md` (if exists) → `meta-plan-review.md.rejected-<ts>`
+   - `meta-plan-review-2.md` (if exists) → `meta-plan-review-2.md.rejected-<ts>`
+   - `meta-plan-revisions.md` (if exists) → `meta-plan-revisions.md.rejected-<ts>`
+2. Update session.md: `current_stage: meta-research`, `status: in-progress`. (The next /mar:plan will re-run Stage 2a from the strategist — synthesis is reused unless meta-research itself is also rejected.)
+3. Log timeline: `<ts> meta-plan rejected (plan + strategy + reviews archived)`.
 
 ### issue-scaffolding
 

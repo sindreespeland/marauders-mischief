@@ -23,7 +23,9 @@ files:
   - { source: agents/ops-research-agent.md,               target: .claude/agents/ops-research-agent.md,               class: framework }
   - { source: agents/skeptic-research-agent.md,           target: .claude/agents/skeptic-research-agent.md,           class: framework }
   - { source: agents/meta-research-orchestrator-agent.md, target: .claude/agents/meta-research-orchestrator-agent.md, class: framework }
-  - { source: agents/meta-plan-agent.md,    target: .claude/agents/meta-plan-agent.md,    class: framework }
+  - { source: agents/meta-plan-strategist-agent.md,       target: .claude/agents/meta-plan-strategist-agent.md,       class: framework }
+  - { source: agents/meta-plan-author-agent.md,           target: .claude/agents/meta-plan-author-agent.md,           class: framework }
+  - { source: agents/meta-plan-skeptic-agent.md,          target: .claude/agents/meta-plan-skeptic-agent.md,          class: framework }
   - { source: agents/phase-plan-agent.md,   target: .claude/agents/phase-plan-agent.md,   class: framework }
   - { source: agents/execute-agent.md,      target: .claude/agents/execute-agent.md,      class: framework }
   - { source: agents/test-agent.md,         target: .claude/agents/test-agent.md,         class: framework }
@@ -50,6 +52,8 @@ files:
   - { source: commands/approve.md,          target: .claude/commands/mar/approve.md,          class: framework }
   - { source: commands/reject.md,           target: .claude/commands/mar/reject.md,           class: framework }
   - { source: commands/iterate.md,          target: .claude/commands/mar/iterate.md,          class: framework }
+  - { source: commands/revise.md,           target: .claude/commands/mar/revise.md,           class: framework }
+  - { source: commands/redirect.md,         target: .claude/commands/mar/redirect.md,         class: framework }
   - { source: commands/continue.md,         target: .claude/commands/mar/continue.md,         class: framework }
   - { source: commands/stop.md,             target: .claude/commands/mar/stop.md,             class: framework }
   - { source: commands/retrospect.md,       target: .claude/commands/mar/retrospect.md,       class: framework }
@@ -93,6 +97,9 @@ files:
   - { source: templates/workflow/briefing.md.template,         target: ops/workflow/templates/briefing.md.template,         class: framework }
   - { source: templates/workflow/synthesis.md.template,        target: ops/workflow/templates/synthesis.md.template,        class: framework }
   - { source: templates/workflow/meta-plan.md.template,        target: ops/workflow/templates/meta-plan.md.template,        class: framework }
+  - { source: templates/workflow/meta-plan-strategy.md.template,  target: ops/workflow/templates/meta-plan-strategy.md.template,  class: framework }
+  - { source: templates/workflow/meta-plan-review.md.template,    target: ops/workflow/templates/meta-plan-review.md.template,    class: framework }
+  - { source: templates/workflow/meta-plan-revisions.md.template, target: ops/workflow/templates/meta-plan-revisions.md.template, class: framework }
   - { source: templates/workflow/plan.md.template,             target: ops/workflow/templates/plan.md.template,             class: framework }
   - { source: templates/workflow/issue-body.md.template,       target: ops/workflow/templates/issue-body.md.template,       class: framework }
   - { source: templates/workflow/review-comments.md.template,  target: ops/workflow/templates/review-comments.md.template,  class: framework }
