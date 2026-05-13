@@ -1,0 +1,149 @@
+"""End-to-end tests for `mar init` / init_repo."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pytest
+
+from mar import __version__
+from mar.install import LOCKFILE_REL, VERSION_FILE_REL, init_repo
+
+
+def test_init_into_empty_dir_creates_expected_layout(tmp_path: Path) -> None:
+    report = init_repo(tmp_path, adapter_name="claude", project_name="testproj")
+
+    assert report.framework_installed > 0
+    assert report.scaffolded_created == 6  # brain/* + CLAUDE.md
+    assert report.scaffolded_skipped == 0
+    assert report.merged_files == 2  # settings.json + .gitignore
+
+    # Framework directories present
+    assert (tmp_path / ".claude/agents/research-agent.md").is_file()
+    assert (tmp_path / ".claude/commands/mar/session-start.md").is_file()
+    assert (tmp_path / "ops/memory/scripts/flush.py").is_file()
+    assert (tmp_path / "ops/workflow/scripts/check-scope.py").is_file()
+
+    # Scaffolded files present
+    assert (tmp_path / ".brain/CONTEXT.md").is_file()
+    assert (tmp_path / ".brain/STATE.md").is_file()
+    assert (tmp_path / "CLAUDE.md").is_file()
+
+    # Merged files present
+    assert (tmp_path / ".claude/settings.json").is_file()
+    assert (tmp_path / ".gitignore").is_file()
+
+    # Lockfile + version pointer
+    assert (tmp_path / LOCKFILE_REL).is_file()
+    assert (tmp_path / VERSION_FILE_REL).is_file()
+
+
+def test_init_writes_lockfile_with_framework_and_merged_entries(tmp_path: Path) -> None:
+    init_repo(tmp_path, adapter_name="claude", project_name="x")
+
+    lockfile = json.loads((tmp_path / LOCKFILE_REL).read_text())
+    assert lockfile["mar_version"] == __version__
+    assert lockfile["adapter"] == "claude"
+    assert lockfile["manifest_version"] == 1
+
+    files = lockfile["files"]
+    # Framework files have a sha256 entry
+    assert ".claude/agents/research-agent.md" in files
+    assert "sha256" in files[".claude/agents/research-agent.md"]
+
+    # Merged files have a merge name + owned_sha256
+    assert ".claude/settings.json" in files
+    assert files[".claude/settings.json"]["merge"] == "claude_settings"
+    assert files[".claude/settings.json"]["owned_sha256"] is not None
+
+    # Scaffolded files are NOT in the lockfile (user owns them)
+    assert ".brain/CONTEXT.md" not in files
+
+
+def test_init_renders_claude_md_with_project_name(tmp_path: Path) -> None:
+    init_repo(tmp_path, adapter_name="claude", project_name="myproject")
+    content = (tmp_path / "CLAUDE.md").read_text()
+    assert "# myproject" in content
+
+
+def test_init_defaults_project_name_to_dir_basename(tmp_path: Path) -> None:
+    project_dir = tmp_path / "cool-thing"
+    project_dir.mkdir()
+    init_repo(project_dir, adapter_name="claude")
+    content = (project_dir / "CLAUDE.md").read_text()
+    assert "# cool-thing" in content
+
+
+def test_init_preserves_existing_scaffolded_on_second_run(tmp_path: Path) -> None:
+    init_repo(tmp_path, adapter_name="claude", project_name="x")
+    # User edits CONTEXT.md
+    (tmp_path / ".brain/CONTEXT.md").write_text("# My custom project context\n")
+
+    report = init_repo(tmp_path, adapter_name="claude", project_name="x")
+
+    assert report.scaffolded_skipped >= 1
+    assert (tmp_path / ".brain/CONTEXT.md").read_text() == "# My custom project context\n"
+
+
+def test_init_force_overwrites_scaffolded(tmp_path: Path) -> None:
+    init_repo(tmp_path, adapter_name="claude", project_name="x")
+    (tmp_path / ".brain/CONTEXT.md").write_text("# User content\n")
+
+    report = init_repo(tmp_path, adapter_name="claude", project_name="x", force=True)
+
+    assert report.scaffolded_created >= 6
+    assert "User content" not in (tmp_path / ".brain/CONTEXT.md").read_text()
+
+
+def test_init_merges_user_hooks_into_settings_json(tmp_path: Path) -> None:
+    # Pre-existing settings.json with a user-added hook
+    settings_dir = tmp_path / ".claude"
+    settings_dir.mkdir()
+    (settings_dir / "settings.json").write_text(
+        json.dumps(
+            {
+                "hooks": {
+                    "SessionStart": [
+                        {"type": "command", "command": "echo user-only-hook"},
+                    ]
+                },
+                "permissions": {"allowedTools": ["Read"]},
+            },
+            indent=2,
+        )
+    )
+
+    init_repo(tmp_path, adapter_name="claude", project_name="x")
+
+    merged = json.loads((tmp_path / ".claude/settings.json").read_text())
+    session_start = merged["hooks"]["SessionStart"]
+
+    # User hook preserved
+    assert any(h.get("command") == "echo user-only-hook" for h in session_start)
+    # mar hook appended
+    assert any("_mar" in h for h in session_start)
+    # User permissions preserved
+    assert merged["permissions"] == {"allowedTools": ["Read"]}
+
+
+def test_init_appends_gitignore_managed_block(tmp_path: Path) -> None:
+    (tmp_path / ".gitignore").write_text("node_modules/\n")
+    init_repo(tmp_path, adapter_name="claude", project_name="x")
+    gitignore = (tmp_path / ".gitignore").read_text()
+    assert "node_modules/" in gitignore
+    assert ".mm/lockfile.json" in gitignore
+    assert "# >>> mar managed >>>" in gitignore
+
+
+def test_init_idempotent_for_framework_files(tmp_path: Path) -> None:
+    init_repo(tmp_path, adapter_name="claude", project_name="x")
+    first = (tmp_path / ".claude/agents/research-agent.md").read_bytes()
+    init_repo(tmp_path, adapter_name="claude", project_name="x")
+    second = (tmp_path / ".claude/agents/research-agent.md").read_bytes()
+    assert first == second
+
+
+def test_init_rejects_nonexistent_dir(tmp_path: Path) -> None:
+    with pytest.raises(FileNotFoundError):
+        init_repo(tmp_path / "does-not-exist", adapter_name="claude")

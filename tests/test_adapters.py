@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from pathlib import Path
-
 import pytest
 
 from mar.adapters import (
@@ -127,11 +125,11 @@ def test_gitignore_extract_owned_returns_none_when_no_block() -> None:
     assert strategy.extract_owned("just-user-content/\n") is None
 
 
-def test_claude_settings_merge_is_stub_for_now() -> None:
-    """Until task #6, claude_settings raises NotImplementedError."""
+def test_claude_settings_merge_is_implemented() -> None:
+    """Sanity: the strategy is no longer a stub. Full tests live in test_settings_merge.py."""
     strategy = ClaudeCodeAdapter().merge_strategies()["claude_settings"]
-    with pytest.raises(NotImplementedError):
-        strategy.merge(None, "{}", context={})
+    result = strategy.merge(None, '{"hooks": {}}', context={})
+    assert result is not None
 
 
 def test_validate_manifest_rejects_unknown_merge_strategy() -> None:
@@ -169,8 +167,9 @@ def test_validate_manifest_rejects_foreign_target() -> None:
 
 def test_shipped_manifest_validates_against_claude_adapter() -> None:
     """End-to-end check: the shipped manifest is valid for Claude Code."""
-    repo_root = Path(__file__).resolve().parents[1]
-    manifest_path = repo_root / "framework" / "manifest.yaml"
+    from mar import framework_root
+
+    manifest_path = framework_root() / "manifest.yaml"
     if not manifest_path.exists():
         pytest.skip("framework/manifest.yaml not present")
 

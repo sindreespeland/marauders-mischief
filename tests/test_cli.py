@@ -22,10 +22,10 @@ def test_help_includes_branding() -> None:
     assert "Marauder" in result.stdout
 
 
-def test_init_placeholder_exits_nonzero() -> None:
-    result = runner.invoke(app, ["init"])
-    assert result.exit_code == 1
-    assert "not implemented" in result.stdout
+def test_init_unknown_adapter_exits_nonzero() -> None:
+    result = runner.invoke(app, ["init", "--target", "nonsense"])
+    assert result.exit_code == 2
+    assert "Unknown adapter" in result.stdout
 
 
 def test_status_placeholder_exits_nonzero() -> None:

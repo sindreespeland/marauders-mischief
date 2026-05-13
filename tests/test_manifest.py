@@ -161,8 +161,9 @@ def test_by_class_filters_correctly() -> None:
 
 def test_shipped_framework_manifest_parses() -> None:
     """The bundled framework/manifest.yaml must parse cleanly."""
-    repo_root = Path(__file__).resolve().parents[1]
-    manifest_path = repo_root / "framework" / "manifest.yaml"
+    from mar import framework_root
+
+    manifest_path = framework_root() / "manifest.yaml"
     if not manifest_path.exists():
         pytest.skip("framework/manifest.yaml not present")
     manifest = Manifest.load(manifest_path)
@@ -171,3 +172,16 @@ def test_shipped_framework_manifest_parses() -> None:
     # No duplicate sources (sanity check beyond duplicate-target enforcement)
     sources = [e.source for e in manifest.files]
     assert len(sources) == len(set(sources)), "duplicate source paths in manifest"
+
+
+def test_shipped_manifest_sources_all_exist() -> None:
+    """Every manifest entry's source file must exist in the bundled framework."""
+    from mar import framework_root
+
+    root = framework_root()
+    manifest_path = root / "manifest.yaml"
+    if not manifest_path.exists():
+        pytest.skip("framework/manifest.yaml not present")
+    manifest = Manifest.load(manifest_path)
+    missing = [e.source for e in manifest.files if not (root / e.source).exists()]
+    assert not missing, f"manifest references {len(missing)} missing sources: {missing[:5]}..."
