@@ -2,7 +2,7 @@
 description: Reject a gate. Reverts to the prior stage. Usage — /mar:reject <gate>
 ---
 
-Reject a gate. Arguments: `$ARGUMENTS` (gate name — `research` | `meta-plan` | `issue-scaffolding` | `plan` | `integrate`).
+Reject a gate. Arguments: `$ARGUMENTS` (gate name — `research` | `meta-research` | `meta-plan` | `issue-scaffolding` | `plan` | `integrate`).
 
 Reject = discard the artifact and back up to the prior stage. Use `/mar:iterate <gate> "<direction>"` instead if you want to *adjust* without discarding.
 
@@ -16,6 +16,7 @@ Ask user (free-text):
 
 > Reject `<gate>`? This will:
 > - `research`: move research artifact aside and re-run research from scratch (interactive prompts for new direction)
+> - `meta-research`: move the entire `meta-research/` dir aside (all rounds, all briefings, all human-direction files) and reset to pre-research state. Use when the framing is fundamentally wrong, not just incomplete — use `/mar:iterate meta-research` for refinement.
 > - `meta-plan`: discard meta-plan.md and return to meta-research stage
 > - `issue-scaffolding`: discard proposed-issue-bodies.md and return to meta-plan stage
 > - `plan`: discard the current phase's plan.md (and its derived issue-body.md) and return to research stage for that phase
@@ -34,10 +35,17 @@ If user wants to refine without discarding, point them at `/mar:iterate <gate> "
 3. Log timeline.
 4. Tell user to run `/mar:plan` again to restart research.
 
+### meta-research
+
+1. Move the entire directory: `meta-research/` → `meta-research.rejected-<timestamp>/`. The whole rounds + briefings + human-direction trail moves together.
+2. Update session.md: `current_stage: meta-research`, `status: in-progress`. (Same stage name; the rejected dir is gone and the next `/mar:plan` will start fresh round 1.)
+3. Log timeline: `<ts> meta-research rejected (rounds discarded)`.
+4. Suggest: "Run /mar:plan to restart meta-research from round 1."
+
 ### meta-plan
 
 1. Move `meta-plan.md` → `meta-plan.md.rejected-<timestamp>`.
-2. Update session.md: `current_stage: meta-research`, `status: in-progress`.
+2. Update session.md: `current_stage: meta-research`, `status: in-progress`. (The next /mar:plan will re-run meta-research — the existing `meta-research/synthesis.md` is reused unless meta-research itself is also rejected.)
 3. Log timeline.
 
 ### issue-scaffolding

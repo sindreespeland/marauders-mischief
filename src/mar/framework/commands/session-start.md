@@ -4,6 +4,18 @@ description: Start a new development session. Interactive — picks service (if 
 
 You are starting a new development session. The goal is: $ARGUMENTS
 
+## Step 0 — Parse optional flags out of $ARGUMENTS
+
+Before treating $ARGUMENTS as the goal, parse two optional flags from anywhere in the string:
+
+- `--kind <value>` — pre-selects the Kind answer (Step 1, Question 3). Valid values: `greenfield`, `new-feature`, `refactor`, `bug`, `infra-ops`. If invalid, error and stop.
+- `--roles <comma-list>` — overrides the role roster derived from `kind`. Comma-separated names from: `product`, `domain`, `prior-art`, `ux`, `ops`, `skeptic`. Must include at least `skeptic` (skeptic always runs). Unknown role names error out.
+
+After parsing, strip the flag and its value from $ARGUMENTS. Treat whatever remains as the goal text.
+
+If `--kind` was passed: skip Question 3 in Step 1; use the passed value.
+If `--roles` was passed: skip the kind→roles mapping and use the passed list.
+
 ## Step 1 — Collect configuration via AskUserQuestion
 
 Do NOT ask via free-text. Use the AskUserQuestion tool with the questions below (batched in parallel where the options are independent).
@@ -70,22 +82,51 @@ Proceed to Question 2.
 - When in doubt, size down — upgrading via `/mar:replan` mid-session is cheaper than paying meta-plan overhead on work that turns out small.
 - For trivially small edits (typo, config tweak, <30 min), don't open a session at all — edit directly and commit.
 
-### Question 3 — Guidance mode
+### Question 3 — Kind (skip if `--kind` was passed in Step 0)
+
+Determines which role-research agents run in Stage 2a (L/XL only). Has no behavioral effect on S/M sessions, but is still stored on the session for reference.
+
+- Options (4 shown; `infra-ops` available via Other):
+  - `new-feature` — extension of existing functionality
+  - `greenfield` — new application, service, or subsystem (no codebase yet, or near-empty)
+  - `refactor` — internal restructure with no user-visible behavior change
+  - `bug` — fix existing broken behavior
+- Also via Other: `infra-ops` — deploy / observability / on-call work.
+
+### Step 1c — Derive the role roster from Kind
+
+After Question 3 (or from `--kind` in Step 0), compute the roster used at Stage 2a:
+
+| Kind | Roles |
+|---|---|
+| `greenfield` | `product, domain, prior-art, ux, ops, skeptic` |
+| `new-feature` | `product, domain, prior-art, ux, skeptic` |
+| `refactor` | `domain, prior-art, skeptic` |
+| `bug` | `domain, skeptic` |
+| `infra-ops` | `domain, ops, prior-art, skeptic` |
+
+If `--roles` was passed in Step 0, use that list verbatim instead.
+
+Skeptic is mandatory in every roster — if a `--roles` override omits it, append `skeptic` automatically and log a one-line note to the session timeline.
+
+Store the resulting roster as a comma-separated string (no spaces) for `{{ROLES}}` in the session.md template.
+
+### Question 4 — Guidance mode
 
 - Options:
   - `light` — few questions, more assumptions
   - `normal` — balanced
   - `deep` — more questions for uncertain terrain
 
-### Question 4 — Autonomy
+### Question 5 — Autonomy
 
 Controls which gates pause for human input across the whole loop. See `ops/workflow/README.md` for the full gate matrix.
 
 - Options:
-  - `interactive` — pauses at: research review, meta-plan, each phase-plan, between phases (L/XL), integrate. Maximum hand-holding.
-  - `normal` — pauses at: meta-plan, each phase-plan, between phases (L/XL), integrate.
-  - `streamlined` — pauses at: meta-plan, each phase-plan, integrate. No between-phase ack.
-  - `autonomous` — fully hands-off after this command. Auto-passes meta-plan, every phase-plan, integrate. Only stops on always-on safeguards (manual step, scope violation, review-wall, tester-fail-cap, unresolved `[QUESTION]`, secret-file write).
+  - `interactive` — pauses at: phase-level research review, meta-research briefing (L/XL), meta-plan, each phase-plan, between phases (L/XL), integrate. Maximum hand-holding.
+  - `normal` — pauses at: meta-research briefing (L/XL), meta-plan, each phase-plan, between phases (L/XL), integrate.
+  - `streamlined` — pauses at: meta-research briefing (L/XL — only if briefing has tensions or open questions), meta-plan, each phase-plan, integrate. No between-phase ack.
+  - `autonomous` — fully hands-off after this command. Auto-passes meta-research, meta-plan, every phase-plan, integrate. Only stops on always-on safeguards (manual step, scope violation, review-wall, tester-fail-cap, unresolved `[QUESTION]` on synthesis or plan, secret-file write).
 
 ## Step 2 — Collect session description (required, all modes)
 
@@ -113,7 +154,11 @@ Read `sessions/active/*/session.md` (via Glob + Read). If any active session has
    - `{{SESSION_ID}}` — computed id
    - `{{SERVICE}}` — chosen service (or `null`)
    - `{{GOAL}}` — goal slug (≤80 chars summary of $ARGUMENTS)
-   - `{{SIZE}}`, `{{GUIDANCE}}`, `{{AUTONOMY}}` — from questions 2/3/4
+   - `{{SIZE}}` — from Question 2
+   - `{{KIND}}` — from Question 3 or `--kind`
+   - `{{ROLES}}` — comma-separated roster derived in Step 1c (e.g. `product,domain,prior-art,ux,ops,skeptic`)
+   - `{{GUIDANCE}}` — from Question 4
+   - `{{AUTONOMY}}` — from Question 5
    - `{{STARTED}}` — current timestamp ISO8601
    - `{{DESCRIPTION}}` — the paragraph from Step 2
 
@@ -128,6 +173,8 @@ Output:
 Session created: <session-id>
   service: <service or none>
   size: <size>
+  kind: <kind>
+  roles: <comma-list> (Stage 2a roster — L/XL only)
   guidance: <mode>
   autonomy: <interactive|normal|streamlined|autonomous>
 

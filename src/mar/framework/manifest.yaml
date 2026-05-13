@@ -16,6 +16,13 @@ files:
   # Framework: subagents (Claude Code)
   # ============================================================
   - { source: agents/research-agent.md,     target: .claude/agents/research-agent.md,     class: framework }
+  - { source: agents/product-research-agent.md,           target: .claude/agents/product-research-agent.md,           class: framework }
+  - { source: agents/domain-research-agent.md,            target: .claude/agents/domain-research-agent.md,            class: framework }
+  - { source: agents/prior-art-research-agent.md,         target: .claude/agents/prior-art-research-agent.md,         class: framework }
+  - { source: agents/ux-research-agent.md,                target: .claude/agents/ux-research-agent.md,                class: framework }
+  - { source: agents/ops-research-agent.md,               target: .claude/agents/ops-research-agent.md,               class: framework }
+  - { source: agents/skeptic-research-agent.md,           target: .claude/agents/skeptic-research-agent.md,           class: framework }
+  - { source: agents/meta-research-orchestrator-agent.md, target: .claude/agents/meta-research-orchestrator-agent.md, class: framework }
   - { source: agents/meta-plan-agent.md,    target: .claude/agents/meta-plan-agent.md,    class: framework }
   - { source: agents/phase-plan-agent.md,   target: .claude/agents/phase-plan-agent.md,   class: framework }
   - { source: agents/execute-agent.md,      target: .claude/agents/execute-agent.md,      class: framework }
@@ -83,6 +90,8 @@ files:
   - { source: scripts/workflow/set-session.sh,         target: ops/workflow/scripts/set-session.sh,         class: framework }
 
   - { source: templates/workflow/session.md.template,          target: ops/workflow/templates/session.md.template,          class: framework }
+  - { source: templates/workflow/briefing.md.template,         target: ops/workflow/templates/briefing.md.template,         class: framework }
+  - { source: templates/workflow/synthesis.md.template,        target: ops/workflow/templates/synthesis.md.template,        class: framework }
   - { source: templates/workflow/meta-plan.md.template,        target: ops/workflow/templates/meta-plan.md.template,        class: framework }
   - { source: templates/workflow/plan.md.template,             target: ops/workflow/templates/plan.md.template,             class: framework }
   - { source: templates/workflow/issue-body.md.template,       target: ops/workflow/templates/issue-body.md.template,       class: framework }

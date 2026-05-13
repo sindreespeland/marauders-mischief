@@ -1,10 +1,18 @@
 ---
-description: Run research + plan for the current session's current sub-stage. v2 splits planning into 2a meta-plan, 2b issue scaffolding, 2c phase plan. Pauses at the current gate.
+description: Run research + plan for the current session's current sub-stage. v3 expands Stage 2a with multi-role meta-research before meta-plan. Pauses at the current gate.
 ---
 
 Run the planning pipeline for the current session. Optional free-text direction can be passed inline: `/mar:plan "<extra direction for research>"`.
 
-In v2, planning is split into three sub-stages, each with its own 3-way gate (approve / iterate / reject). `/mar:plan` advances whichever sub-stage is current. The user typically runs `/mar:plan` multiple times across an L/XL session as they pass each gate.
+In v3, L/XL planning runs through:
+- **Meta-research** (multi-role, parallel) → briefing → gate
+- **Stage 2a** — meta-plan (consumes the synthesis)
+- **Stage 2b** — issue scaffolding
+- **Stage 2c** — phase plan (per phase)
+
+Each step has its own 3-way gate (approve / iterate / reject). `/mar:plan` advances whichever sub-stage is current. The user typically runs `/mar:plan` multiple times across an L/XL session as they pass each gate.
+
+S/M sessions skip meta-research, 2a, and 2b entirely — they go straight to 2c.
 
 ## Step 1 — Resolve current session
 
@@ -16,22 +24,25 @@ Read `sessions/active/<id>/session.md`.
 
 Based on `size` and the artifacts on disk:
 
-| Size | meta-plan.md | proposed-issue-bodies.md | current phase plan.md | Sub-stage to run |
-|---|---|---|---|---|
-| S / M | n/a | n/a | absent | **2c** (phase plan, single phase `01-main`) |
-| S / M | n/a | n/a | exists, gate not approved | hold at 2c gate |
-| L / XL | absent | absent | — | **2a** (meta-plan) |
-| L / XL | exists | absent | — | **2b** (issue scaffolding) |
-| L / XL | exists | exists | absent for current phase | **2c** (phase plan) |
-| L / XL | exists | exists | exists, gate approved, more phases pending | **2c** (next phase's plan) |
+| Size | synthesis.md | meta-plan.md | proposed-issue-bodies.md | current phase plan.md | Sub-stage to run |
+|---|---|---|---|---|---|
+| S / M | n/a | n/a | n/a | absent | **2c** (phase plan, single phase `01-main`) |
+| S / M | n/a | n/a | n/a | exists, gate not approved | hold at 2c gate |
+| L / XL | absent | — | — | — | **meta-research** (multi-role; round 1 or briefing) |
+| L / XL | exists | absent | — | — | **2a** (meta-plan) |
+| L / XL | exists | exists | absent | — | **2b** (issue scaffolding) |
+| L / XL | exists | exists | exists | absent for current phase | **2c** (phase plan) |
+| L / XL | exists | exists | exists | exists, gate approved, more phases pending | **2c** (next phase's plan) |
 
 If a gate is currently `awaiting-approval`, `/mar:plan` reports the gate state and tells the user to approve / iterate / reject. It does not advance.
 
-## Step 3 — Collect extra direction (pre-research input, if 2a or 2c)
+The meta-research sub-stage has its own internal artifact sequence; see Step 4a for the within-stage decision tree.
 
-This step only fires for sub-stages that run research first (2a, 2c). For 2b (which is a pure derivation), skip to Step 6.
+## Step 3 — Collect extra direction (pre-research input)
 
-Collect any user-supplied extra direction to feed into research-agent. Precedence:
+This step fires for sub-stages that run research first (meta-research at L/XL; phase research at 2c). For 2a, 2b, and 2c-after-research (which are derivations or planning), skip to Step 6.
+
+Collect any user-supplied extra direction to feed into the research agents. Precedence:
 
 1. **$ARGUMENTS** (if present) — use as-is.
 2. **Interactive prompt** — fires only when `autonomy: interactive` AND no $ARGUMENTS:
@@ -40,28 +51,99 @@ Collect any user-supplied extra direction to feed into research-agent. Precedenc
 
 Store as `pre_research_direction`.
 
-## Step 4 — Run research (2a, 2c only)
+## Step 4a — Run meta-research (L/XL only)
+
+Within meta-research there's an internal sequence. Determine where we are by inspecting artifacts under `sessions/active/<id>/meta-research/`:
+
+| meta-research/ state | Action |
+|---|---|
+| absent | Dispatch round 1 (parallel role-agents → skeptic → orchestrator briefing). |
+| `round-1/` exists, `briefing-1.md` missing | Dispatch the orchestrator in briefing mode for round 1 (the parallel wave already ran). |
+| `briefing-N.md` exists, no `human-direction-N.md`, no `round-N+1/` | At the gate — see Step 4a.gate. |
+| `human-direction-N.md` exists, `round-N+1/` missing | Iterate already accepted; round N+1 is owed. Handled by `/mar:iterate meta-research`, not by `/mar:plan`. Refuse and surface that hint. |
+| `synthesis.md` exists | Meta-research is done. Skip to Step 6 (Stage 2a). |
 
 Print breadcrumb:
 ```
-[session: <id> | size: <size> | autonomy: <mode> | stage: → research (<level>)]
+[session: <id> | size: <size> | kind: <kind> | autonomy: <mode> | stage: → meta-research (round 1)]
 ```
 
-### For meta level (Stage 2a):
-Dispatch `research-agent` via Task:
-- level: `meta`
-- inputs: session_id, goal, scope_hint (derived from service), pre_research_direction
-- output: `sessions/active/<id>/meta-research.md`
+### Step 4a.1 — Round 1 dispatch
 
-### For phase level (Stage 2c):
-Dispatch `research-agent`:
+Read `roles:` from session.md (comma-separated list set at session-start). Split into the active roster.
+
+**Wave 1 (parallel):** for every role in the roster **except `skeptic`**, dispatch the corresponding agent via Task in a single message (multiple Task calls in one assistant turn → parallel execution):
+
+| Role string | Agent name |
+|---|---|
+| `product` | `product-research-agent` |
+| `domain` | `domain-research-agent` |
+| `prior-art` | `prior-art-research-agent` |
+| `ux` | `ux-research-agent` |
+| `ops` | `ops-research-agent` |
+
+Common inputs to every wave-1 agent: `session_id`, `goal` (from session.md), `kind`, `service`, `round: 1`, `pre_research_direction` (if any, passed as `additional_direction`).
+
+Wait for all wave-1 tasks to complete. Each must have written `meta-research/round-1/<role>.md`.
+
+**Wave 2 (skeptic only):** dispatch `skeptic-research-agent` via Task with:
+- `session_id`, `goal`, `kind`, `round: 1`
+- `other_role_outputs`: the paths of all wave-1 outputs.
+
+Verify `meta-research/round-1/skeptic.md` exists.
+
+### Step 4a.2 — Orchestrator briefing (round 1)
+
+Dispatch `meta-research-orchestrator-agent` via Task:
+- `mode: briefing`
+- `round: 1`
+- `session_id`, `goal`, `kind`, `roles` (the active roster)
+
+Verify `meta-research/briefing-1.md` exists.
+
+### Step 4a.gate — Mid-research gate
+
+Branch by autonomy:
+
+- **`interactive` / `normal`**: gate fires unconditionally.
+- **`streamlined`**: read `briefing-N.md`. If both the `## Tensions` and `## Open questions for the human` sections are empty (or contain only `<none>`), auto-pass: dispatch the orchestrator in `final-synthesis` mode immediately, then advance current_stage to `meta-plan`. Otherwise fire the gate.
+- **`autonomous`**: auto-pass. Dispatch the orchestrator in `final-synthesis` mode. Parse `synthesis.md` — if any `[QUESTION]` marks remain, halt with the unresolved-question safeguard. Otherwise advance current_stage to `meta-plan`.
+
+When the gate fires, update session.md: `current_stage: meta-research`, `status: awaiting-approval`. Show:
+
+```
+[session: <id> | stage: meta-research → gate (round <N>)]
+Briefing ready: meta-research/briefing-<N>.md
+
+Roles read: <comma-list>
+Convergences: <count>
+Tensions: <count>
+Open questions: <count>
+Roles flagged for round 2: <comma-list, or "none">
+
+Options:
+  /mar:approve meta-research                    → run final synthesis and advance to meta-plan
+  /mar:iterate meta-research "<direction>"      → run round <N+1> with direction (targets flagged roles)
+  /mar:reject meta-research                     → discard all rounds, restart from scratch
+```
+
+Stop here. The user's next action drives the flow.
+
+## Step 4b — Run phase research (2c only)
+
+Print breadcrumb:
+```
+[session: <id> | size: <size> | autonomy: <mode> | stage: → research (phase)]
+```
+
+Dispatch `research-agent` via Task:
 - level: `phase`
 - inputs: session_id, phase_id (resolve current phase from meta-plan or default `01-main`), phase_goal, scope_hint, pre_research_direction
 - output: `sessions/active/<id>/phases/<phase_id>/research.md`
 
-## Step 5 — Research review gate (interactive mode only, 2a/2c)
+## Step 5 — Phase research review gate (interactive mode only, 2c)
 
-After research-agent returns, fires only when `autonomy: interactive`. Otherwise skip to Step 6.
+After phase-level research-agent returns, fires only when `autonomy: interactive`. Otherwise skip to Step 6. (For meta-level, the v3 mid-research gate at Step 4a.gate replaces this.)
 
 Show user a short summary (≤150 words) and pause:
 
@@ -90,7 +172,7 @@ Print breadcrumb:
 ### Stage 2a — Meta-plan
 
 Dispatch `meta-plan-agent`:
-- inputs: session_id, goal, size, guidance, meta_research_path
+- inputs: session_id, goal, size, guidance, **synthesis_path** = `sessions/active/<id>/meta-research/synthesis.md`
 - output: `sessions/active/<id>/meta-plan.md`
 
 **No issues are opened in 2a.** That's 2b's job. Just produces meta-plan.md with phase IDs as local labels (`phase-1`, `phase-2`, ...).
@@ -163,13 +245,14 @@ Update `session.md`: `current_stage: <2a|2b|2c>`, `status: awaiting-approval`, `
 
 No pause. Log in session.md timeline: `<ts> autonomous auto-approved <stage>` and `last_activity: now`. Then continue inline:
 
+- After meta-research → next loop iteration runs 2a meta-plan (still no pause). The autonomous-mode meta-research auto-pass already ran final-synthesis at Step 4a.gate; the synthesis must contain zero `[QUESTION]` marks or the safeguard fires.
 - After 2a → next loop iteration runs 2b (still no pause).
 - After 2b → next loop iteration runs 2c (still no pause).
 - After 2c → dispatch `/mar:ship`'s pipeline for this phase (execute → test → refine → simplify → re-test → verify → review/tester → integrate).
-- After integrate completes for a phase, if more phases remain: loop back to Step 4 for the next phase (2c only — 2a/2b are session-level, done once).
+- After integrate completes for a phase, if more phases remain: loop back to Step 4b for the next phase (2c only — meta-research, 2a, and 2b are session-level, done once).
 - After the final phase integrates: stop.
 
-Always-on safeguards still fire even in autonomous (manual step, scope violation, review-wall, tester-fail-cap, unresolved `[QUESTION]`, derive-issue-body.py failure, secret write).
+Always-on safeguards still fire even in autonomous (manual step, scope violation, review-wall, tester-fail-cap, unresolved `[QUESTION]` on synthesis or plan, derive-issue-body.py failure, secret write).
 
 ## Rules
 

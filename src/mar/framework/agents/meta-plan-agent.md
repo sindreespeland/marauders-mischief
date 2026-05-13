@@ -24,11 +24,13 @@ You write the session-level meta-plan for a development session. You decide how 
 - `goal` — session-level goal
 - `size` — L or XL (caller should not invoke you for S/M)
 - `guidance` — `light` | `normal` | `deep`
-- `meta_research_path` — path to meta-research.md
+- `synthesis_path` — path to `meta-research/synthesis.md` (the v3 multi-role meta-research output)
 
 ## Your job
 
-Read meta-research.md and the goal. Produce `sessions/active/{{session_id}}/meta-plan.md` using the template at `ops/workflow/templates/meta-plan.md.template`.
+Read `synthesis.md` and the goal. Produce `sessions/active/{{session_id}}/meta-plan.md` using the template at `ops/workflow/templates/meta-plan.md.template`.
+
+The synthesis already has the framing locked in by user direction at the mid-research gate. Treat its `## Decisions locked by user direction` section as `[DECIDED]` inputs — do not relitigate. Treat its `## Unresolved [QUESTION]s for meta-plan-agent` section as your starting `[QUESTION]` candidates; pass them through unless you can confidently resolve them to `[ASSUMED]` from elsewhere in the synthesis.
 
 ## Decomposition rules
 

@@ -1,0 +1,53 @@
+---
+session: {{SESSION_ID}}
+mode: final-synthesis
+generated: {{GENERATED}}
+rounds_integrated: {{ROUNDS_INTEGRATED}}
+roles_integrated: {{ROLES_INTEGRATED}}
+human_directions_applied: {{HUMAN_DIRECTIONS_APPLIED}}
+---
+
+# Meta-research synthesis
+
+## Goal restated
+
+<one paragraph — the goal as understood after all rounds and user
+direction. This is what meta-plan-agent works from.>
+
+## Product framing
+
+<distilled from product-research-agent output(s) plus user direction.>
+
+## Domain landscape
+
+<distilled from domain-research-agent — affected surfaces (extension) or
+proposed stack (greenfield).>
+
+## Prior art applied
+
+<distilled from prior-art-research-agent — the patterns we're borrowing
+from, with one-line rationale per pattern.>
+
+## Interaction shape
+
+<distilled from ux-research-agent — surface type and primary flows.>
+
+## Operational footprint
+
+<distilled from ops-research-agent — deploy / observability / on-call.>
+
+## Live risks and assumptions
+
+<distilled from skeptic-research-agent — the failure modes that survived
+into final synthesis and the top assumptions meta-plan-agent should
+validate.>
+
+## Unresolved [QUESTION]s for meta-plan-agent
+
+<questions the user could not answer at the mid-research gate. These
+become [QUESTION] marks on the meta-plan.>
+
+## Decisions locked by user direction
+
+<bullets — choices the user made at the mid-research gate. These are
+[DECIDED] inputs for meta-plan-agent; do not reopen them.>

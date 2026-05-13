@@ -1,8 +1,8 @@
-# mar-workflow — Development Session Framework (v2)
+# mar-workflow — Development Session Framework (v3)
 
 Custom AI-native development workflow for this project. Two-level decomposition (session → phases → stages), contract-shaped plans, fresh-context review + functional tester at Stage 5, 3-way iterate-able gates, plan.md as single source of truth.
 
-**Design spec**: `ops/workflow/WORKFLOW-V2-DRAFT.md` (the full v2 design doc). This README is the operational guide.
+**v3 addition**: Stage 2a expands into multi-role meta-research. For L/XL sessions, the kind axis (`greenfield`, `new-feature`, `refactor`, `bug`, `infra-ops`) selects a roster of 2–6 role-research agents that run in parallel before the meta-plan is drafted. A mid-research briefing gate surfaces tensions and open questions to the user; iterate triggers targeted round-2 dispatches; final synthesis feeds meta-plan-agent.
 
 **Rollout state**: Step 1 is implemented — agent-only execution against the local repo. Step 2 (issue/PR creation, worktree-per-phase, agents posting to PR, hard-block on `gh` failures during the run) remains deferred.
 
@@ -11,12 +11,15 @@ Custom AI-native development workflow for this project. Two-level decomposition 
 ## 1. Quick start
 
 ```
-/mar:session-start "<one-line goal>"     # interactive picker — service, size, guidance, autonomy
-/mar:plan                                 # research + planning for current sub-stage; pauses at gate
+/mar:session-start "<one-line goal>"            # interactive picker — service, size, kind, guidance, autonomy
+                                                 # accepts: --kind <kind> and --roles <comma-list> in $ARGUMENTS
+/mar:plan                                        # dispatches the current sub-stage; pauses at the current gate
+                                                 # for L/XL: meta-research → meta-plan → issue-scaffolding → phase-plan
+/mar:approve meta-research | /mar:iterate meta-research "<note>" | /mar:reject meta-research   (L/XL only)
 /mar:approve plan | /mar:iterate plan "<note>" | /mar:reject plan
-/mar:ship                                 # execute → test → refine → simplify → re-test → verify → review + tester
-/mar:integrate                            # commit story + .brain/ writeback proposals
-/mar:approve integrate                    # apply writebacks + commit
+/mar:ship                                        # execute → test → refine → simplify → re-test → verify → review + tester
+/mar:integrate                                   # commit story + .brain/ writeback proposals
+/mar:approve integrate                           # apply writebacks + commit
 /mar:session-archive
 ```
 
@@ -51,15 +54,16 @@ For trivially small edits (typo, config tweak, <30 min), don't open a session �
 
 ## 4. Stage 2 split (planning)
 
-In v2, the planning stage is **split into three sub-stages**, each with its own gate:
+For L/XL sessions, the planning pipeline runs **meta-research** before Stage 2a, then the three Stage 2 sub-stages, each with its own gate:
 
-- **2a — Meta-plan** (L/XL only). Decompose into phases. No issues created. Gate: 3-way.
+- **Meta-research** (L/XL only, v3). Multi-role research: a roster of agents (selected by the session's `kind`) runs in parallel, skeptic-agent reviews after, orchestrator-agent writes `briefing-N.md`. Mid-research gate fires; user can approve, iterate (round N+1), or reject. On approve, orchestrator writes `synthesis.md`. Gate: 3-way.
+- **2a — Meta-plan** (L/XL only). Decompose into phases, consuming `synthesis.md`. No issues created. Gate: 3-way.
 - **2b — Issue scaffolding**. Generate proposed issue bodies from meta-plan. Step 1: written to `proposed-issue-bodies.md` for review. Step 2: `gh issue create` per phase, with hard-block on failure. Gate: 3-way.
 - **2c — Phase plan** (per-phase, just-in-time). Phase-plan-agent writes `plan.md`; orchestrator runs `derive-issue-body.py` to regenerate `issue-body.md`. Hard-block if derivation fails. Gate: 3-way.
 
 `/mar:plan` advances whichever sub-stage is current.
 
-S/M sessions skip 2a and 2b; only 2c runs.
+S/M sessions skip meta-research, 2a, and 2b; only 2c runs.
 
 ---
 
@@ -68,12 +72,14 @@ S/M sessions skip 2a and 2b; only 2c runs.
 Every gate accepts approve / reject; most also accept iterate:
 
 - **approve** — advance to next stage.
-- **iterate** — apply free-text direction *without* losing position. Re-runs the current stage's agent with the direction; for plan iterate, also re-derives `issue-body.md`. The plan and the issue must agree before iterate completes.
-- **reject** — discard the artifact (renamed `<file>.rejected-<ts>`) and back up to the prior stage.
+- **iterate** — apply free-text direction *without* losing position. Re-runs the current stage's agent(s) with the direction; for `plan` iterate, also re-derives `issue-body.md`. For `meta-research` iterate, runs a targeted round N+1 only against the roles flagged in the briefing. The plan and the issue must agree before iterate completes.
+- **reject** — discard the artifact (renamed `<file>.rejected-<ts>` or for meta-research the whole `meta-research/` dir) and back up to the prior stage.
 
-Gates: `research`, `meta-plan`, `issue-scaffolding`, `plan`, `integrate`.
+Gates: `research`, `meta-research` (v3), `meta-plan`, `issue-scaffolding`, `plan`, `integrate`.
 
 `issue-scaffolding` is **not directly iterable** — issue bodies are derived views, so adjustments route through the source: phase-1's body comes from its plan (`/mar:iterate plan`), later phases' stub bodies come from the meta-plan (`/mar:iterate meta-plan`). Approve/reject still apply.
+
+`meta-research` iterate has a soft cap: 2 rounds is the design target, 3 with explicit user override. Round 4+ surfaces a hint suggesting reject (fresh path) or approve (lock current framing).
 
 `/mar:iterate` is distinct from `/mar:continue` (re-runs a stage as-is) and `/mar:replan` (full reset).
 
@@ -81,12 +87,12 @@ Gates: `research`, `meta-plan`, `issue-scaffolding`, `plan`, `integrate`.
 
 ## 6. Autonomy matrix
 
-| Mode | Research review | Plan gate | Between-phase | Merge | Integrate |
-|---|---|---|---|---|---|
-| `interactive` | gate | gate | ack | user | gate |
-| `normal` | — | gate | ack | user | gate |
-| `streamlined` | — | gate | — auto | — auto | gate |
-| `autonomous` | — | — auto | — auto | — auto | — auto (no writebacks) |
+| Mode | Mid-research gate (v3) | Phase research review | Plan gate | Between-phase | Merge | Integrate |
+|---|---|---|---|---|---|---|
+| `interactive` | gate | gate | gate | ack | user | gate |
+| `normal` | gate | — | gate | ack | user | gate |
+| `streamlined` | auto if 0 tensions / 0 open questions, else gate | — | gate | — auto | — auto | gate |
+| `autonomous` | — auto (synthesis must contain 0 `[QUESTION]`s) | — | — auto | — auto | — auto | — auto (no writebacks) |
 
 **Autonomous mode contract.** After `/mar:session-start`, the user provides no further input until the session completes. All approval gates auto-pass. The only thing that interrupts is a stuck-state safeguard firing.
 
@@ -96,6 +102,7 @@ Gates: `research`, `meta-plan`, `issue-scaffolding`, `plan`, `integrate`.
 - secret-file write
 - **review-wall hit** — review-agent ↔ refine-agent loop hit its 3-round cap
 - **tester-fail after cap** — tester-agent ↔ refine-agent loop hit its 2-round cap
+- `[QUESTION]` present on `synthesis.md` in autonomous mode (mid-research auto-pass requires zero unresolved questions)
 - `[QUESTION]` present on plan in autonomous mode
 - **gh failure** (Step 2) — hard block on issue/PR create or edit failure
 - `derive-issue-body.py` failure (Step 1)
@@ -149,20 +156,41 @@ All agents are **Opus 4.7**. Thinking spectrum: `medium / high / xhigh / max`. N
 
 | Agent | Effort | Role |
 |---|---|---|
-| research-agent | high | scan + distill (`.brain/`, codebase, web) |
-| meta-plan-agent | max | decompose phases (Stage 2a) |
-| phase-plan-agent | xhigh | v2 plan.md (Stage 2c) |
+| research-agent | high | scan + distill (`.brain/`, codebase, web) — used for **phase-level** research only in v3 |
+| **product-research-agent** | high | meta-research role: JTBD framing (v3) |
+| **domain-research-agent** | high | meta-research role: codebase surfaces (extension) or stack proposal (greenfield) (v3) |
+| **prior-art-research-agent** | high | meta-research role: 2–3 reference patterns from outside the repo (v3) |
+| **ux-research-agent** | high | meta-research role: interaction shape — surface, primary flows, affordances (v3) |
+| **ops-research-agent** | high | meta-research role: deploy / observability / on-call footprint (v3) |
+| **skeptic-research-agent** | high | meta-research role: 3 failure modes + top assumptions; runs after the parallel wave (v3) |
+| **meta-research-orchestrator-agent** | **xhigh** | reads role outputs → writes `briefing-N.md` / `synthesis.md` (v3) |
+| meta-plan-agent | max | decompose phases (Stage 2a) — now consumes `synthesis.md` |
+| phase-plan-agent | xhigh | plan.md (Stage 2c) |
 | execute-agent | xhigh | implement the plan |
 | test-agent | medium | run declared Test matrix |
 | refine-agent | high | patch failures + PR comments |
 | simplify-agent | medium | cleanup within scope |
 | verify-agent | medium | pre-PR adherence (binary pass/fail) |
-| **review-agent** | **xhigh** | quality review on PR (new) |
-| **tester-agent** | **high** | functional / eval validation (new) |
+| review-agent | xhigh | quality review on PR |
+| tester-agent | high | functional / eval validation |
 | integrate-agent | medium | commit story + `.brain/` writebacks |
 | retrospect-agent | xhigh | framework audit (post-archive) |
 
-Every stage = fresh sub-agent invocation via Task tool. No agent inherits another's conversation. Only the orchestrator persists across stages, and it compacts at phase boundaries (mandatory for L/XL).
+Every stage = fresh sub-agent invocation via Task tool. No agent inherits another's conversation. Only the orchestrator (the running `/mar:*` slash command) persists across stages, and it compacts at phase boundaries (mandatory for L/XL).
+
+### Meta-research role roster by kind (v3)
+
+`/mar:session-start` derives the active roster from the session's `kind`:
+
+| Kind | Roster |
+|---|---|
+| `greenfield` | product, domain, prior-art, ux, ops, skeptic |
+| `new-feature` | product, domain, prior-art, ux, skeptic |
+| `refactor` | domain, prior-art, skeptic |
+| `bug` | domain, skeptic |
+| `infra-ops` | domain, ops, prior-art, skeptic |
+
+`--roles <comma-list>` overrides the preset. `skeptic` is always included; if omitted it is appended automatically.
 
 ---
 
@@ -220,7 +248,20 @@ ops/workflow/
 sessions/
   active/<session-id>/          # current sessions
     session.md
-    meta-research.md            # L/XL only
+    meta-research/              # L/XL only, v3 multi-role meta-research
+      round-1/
+        product.md              # only roles in active roster
+        domain.md
+        prior-art.md
+        ux.md
+        ops.md
+        skeptic.md
+      briefing-1.md             # orchestrator: convergences / tensions / open questions
+      human-direction-1.md      # user's direction at the gate (only if iterated)
+      round-2/                  # only if iterated; only re-run roles
+        <role>.md
+      briefing-2.md             # only if round 2 ran
+      synthesis.md              # final, feeds meta-plan-agent
     meta-plan.md                # L/XL only
     proposed-issue-bodies.md    # L/XL only, after Stage 2b
     phases/<phase-id>/
@@ -307,7 +348,7 @@ After plan regeneration: `derive-issue-body.py` runs automatically. **Hard-block
 ## 17. Command surface
 
 ### Session lifecycle
-- `/mar:session-start` — interactive picker, scaffolds `sessions/active/<id>/`.
+- `/mar:session-start` — interactive picker (service / size / kind / guidance / autonomy), scaffolds `sessions/active/<id>/`. Accepts `--kind <value>` and `--roles <comma-list>` in $ARGUMENTS to skip the kind picker or override the roster preset.
 - `/mar:session-resume [id]` — load session.
 - `/mar:session-list` — show active sessions.
 - `/mar:session-archive [id]` — move to `sessions/archive/`.
@@ -321,8 +362,8 @@ After plan regeneration: `derive-issue-body.py` runs automatically. **Hard-block
 - `/mar:integrate` — produce INTEGRATION.md. Pauses at integrate gate.
 
 ### Gate actions (3-way)
-- `/mar:approve <gate>` — advance.
-- `/mar:iterate <gate> "<direction>"` — refine without losing position.
+- `/mar:approve <gate>` — advance. Valid gates: `research`, `meta-research`, `meta-plan`, `issue-scaffolding`, `plan`, `integrate`.
+- `/mar:iterate <gate> "<direction>"` — refine without losing position. Valid gates: `research`, `meta-research`, `meta-plan`, `plan`, `integrate` (issue-scaffolding is not iterable).
 - `/mar:reject <gate>` — discard and revert.
 
 ### Adjustments

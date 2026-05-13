@@ -1,0 +1,43 @@
+---
+session: {{SESSION_ID}}
+mode: briefing
+round: {{ROUND}}
+generated: {{GENERATED}}
+roles_read: {{ROLES_READ}}
+---
+
+# Meta-research briefing — round {{ROUND}}
+
+## TL;DR
+
+<2–3 sentences. The most important thing the user should know before
+deciding to approve, iterate, or reject the mid-research gate.>
+
+## Convergences
+
+<bullets — facts or framings that multiple roles independently arrived
+at. These are likely-load-bearing for the eventual meta-plan.>
+
+## Tensions
+
+<bullets — places where roles disagree. Each entry shape:
+"<role A>: <position>. <role B>: <position>. Resolution requires:
+<what kind of input would resolve it>".>
+
+## Open questions for the human
+
+<a ranked list of specific questions only the user can answer. Each is
+phrased as a question, not a topic. Max 5 — force-rank if more.>
+
+1. ...
+2. ...
+
+## Roles that need a round 2
+
+<for each role in the active roster:
+- `<role>` — needs round 2: <one-line rationale> | complete>
+
+## What round 2 would NOT change
+
+<one paragraph naming the parts of the framing that look solid enough to
+build a plan on. Reduces churn by locking what's already settled.>

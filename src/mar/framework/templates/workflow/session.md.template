@@ -3,6 +3,8 @@ id: {{SESSION_ID}}
 service: {{SERVICE}}
 goal: {{GOAL}}
 size: {{SIZE}}
+kind: {{KIND}}
+roles: {{ROLES}}
 guidance: {{GUIDANCE}}
 autonomy: {{AUTONOMY}}
 status: planning

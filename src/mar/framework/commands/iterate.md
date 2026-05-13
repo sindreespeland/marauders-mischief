@@ -14,7 +14,7 @@ Arguments: `$ARGUMENTS` — expected format `<gate> "<direction>"`. Examples:
 
 Split into `<gate>` (first token) and `<direction>` (rest, trim quotes).
 
-Valid gates: `research`, `meta-plan`, `plan`, `integrate`.
+Valid gates: `research`, `meta-research`, `meta-plan`, `plan`, `integrate`.
 
 **Note**: `issue-scaffolding` (Stage 2b) is *not* directly iterable. To adjust proposed issue bodies, iterate the source: phase 1's body comes from phase 1's plan (use `/mar:iterate plan`); later phases' stub bodies come from the meta-plan (use `/mar:iterate meta-plan`). The body is always a view of something canonical.
 
@@ -52,6 +52,29 @@ User wants more or different research before approving the plan.
    On non-zero exit → **halt** with the script's stderr verbatim. Do not advance.
 5. Update session.md timeline: `<ts> iterate research — <direction>`. Reset `status: awaiting-approval`, hold at plan gate.
 6. Show the standard plan-gate message (see `/mar:plan` Step 7).
+
+### `meta-research`
+
+User wants more or different perspectives before the meta-plan is drafted. Iterate triggers a **round 2** of role-research, targeted to the roles named in `briefing-N.md`'s "Roles that need a round 2" section (or all active roles if direction is broad).
+
+1. Print breadcrumb: `[session: <id> | stage: meta-research → iterate (round <n+1>)]`.
+2. Determine current round `N` from existing `meta-research/briefing-<N>.md`. New round = `N+1`.
+3. Capture the user's direction:
+   - Write `meta-research/human-direction-<N>.md` with the verbatim `<direction>` string and a timestamp. This preserves the audit trail and feeds `final-synthesis` later.
+4. Decide which roles to re-dispatch:
+   - Default: roles listed under "Roles that need a round 2" in `briefing-<N>.md`.
+   - If direction explicitly names roles (e.g. "deeper on prior-art"), use those.
+   - Skeptic always re-runs in round 2 (it reads whatever changed).
+5. Dispatch the chosen roles **in parallel** (except skeptic) via Task:
+   - For each role-agent in the parallel wave: pass `round=<N+1>`, `additional_direction=<direction>`, `prior_output_path=meta-research/round-<N>/<role>.md`.
+   - Each writes to `meta-research/round-<N+1>/<role>.md`.
+6. After the parallel wave completes, dispatch `skeptic-research-agent` with `round=<N+1>` and `other_role_outputs` pointing at the new round files (plus prior-round files for roles that didn't re-run).
+7. Dispatch `meta-research-orchestrator-agent` via Task:
+   - `mode: briefing`, `round=<N+1>`, `roles` (from session.md)
+   - Writes `meta-research/briefing-<N+1>.md`.
+8. **Iterate cap check**: if `N+1 > 3`, surface a hint to the user: "This is iterate #3 on the meta-research gate. Consider `/mar:reject meta-research` for a fresh path, or `/mar:approve meta-research` to lock in current framing." Do not auto-block — the cap from the workflow spec is 2 standard + 1 with override; the hint covers the override case.
+9. Update session.md timeline: `<ts> iterate meta-research — <direction> (round=<N+1>)`. Reset `status: awaiting-approval`, hold at meta-research gate.
+10. Show the standard meta-research-gate message (see `/mar:plan` Step 7).
 
 ### `meta-plan`
 
