@@ -1,46 +1,50 @@
 ---
-description: Back up from the meta-plan gate to meta-research with a note. Discards plan + sidecars, kicks off targeted round N+1 of role-research. Usage — /mar:revise meta-plan "<note>"
+description: Back up with a note. From the meta-plan gate, backs up to meta-research; from the phase research gate, backs up to meta-plan iteration. Usage — /mar:revise meta-plan "<note>"
 ---
 
-Back up from the meta-plan gate to meta-research. Distinct from `/mar:iterate meta-plan` (which only re-runs the author with a note — same synthesis) and `/mar:redirect` (which restarts from scratch with a new direction). Revise is the middle option: the framing is roughly right, but the research is missing context the plan revealed.
+Back up one stage with a note. The middle option between `/mar:iterate <gate>` (refine in place) and `/mar:reject <gate>` (discard, no direction).
 
-Arguments: `$ARGUMENTS` — expected format `meta-plan "<note>"`. The `<note>` is required; it becomes the user-direction input to the next round of role-research.
+Two valid contexts (v0.5):
 
-## Valid scope (v0.3)
+1. **From the meta-plan gate** (v0.3) → backs up to meta-research with the note, kicks off a targeted round N+1 of role-research.
+2. **From the phase research gate** (v0.5) → backs up to meta-plan iteration with the note. Use when this phase's scope from meta-plan turns out wrong.
 
-`revise` is valid only at the **meta-plan gate**. To back up from other gates, use the appropriate gate-specific command:
-- At meta-research gate: use `/mar:iterate meta-research "<note>"` directly.
-- At plan gate (Stage 2c): use `/mar:reject plan` then `/mar:iterate research "<note>"`.
+The argument shape is always `<target> "<note>"`. Target is **always `meta-plan`** — that's the gate you're backing up *to*. The current gate (where you invoke the command) is detected from session state.
 
-If invoked from a different gate, error: "/mar:revise is only valid at the meta-plan gate (v0.3). For other gates, use /mar:iterate <gate> or /mar:reject <gate>."
+Examples:
+- At meta-plan gate: `/mar:revise meta-plan "the auth concern is overblown, drop it"` — backs up to meta-research with that direction.
+- At phase research gate: `/mar:revise meta-plan "phase 2 should also include the validation module, not just the API layer"` — backs up to meta-plan with that direction.
 
 ## Step 1 — Parse
 
-Split into `<gate>` (must be `meta-plan` in v0.3) and `<note>` (rest, trim quotes). If `<note>` is empty, error: "Revise requires a note — what's the direction for re-research? Use /mar:reject meta-plan if you want no direction."
+Split into `<target>` (must be `meta-plan`) and `<note>` (rest, trim quotes). If `<note>` is empty, error: "Revise requires a note — what's the direction? Use /mar:reject if you want no direction."
 
-## Step 2 — Resolve session and validate
+If `<target>` is anything other than `meta-plan`, error: "Only `meta-plan` is a valid revise target. Specify your back-up destination, not your current location."
+
+## Step 2 — Resolve session and detect current gate
 
 Run `bash ops/workflow/scripts/current-session.sh` to resolve id, then read `sessions/active/<id>/session.md`. Error if no session.
 
-Validate gate state:
-- `status` must be `awaiting-approval`
-- `current_stage` must be `meta-plan`
-- `meta-plan.md` must exist on disk
+Detect the current gate by inspecting `current_stage` + `status`:
 
-If preconditions fail, refuse with the specific reason.
+| current_stage | status | Mode |
+|---|---|---|
+| `meta-plan` | `awaiting-approval` | **Mode A: meta-plan-gate revise** (Step 3a) |
+| `research-review` | `awaiting-approval` | **Mode B: phase-research-gate revise** (Step 3b) |
+| anything else | any | refuse: "/mar:revise is only valid at the meta-plan or phase research gates." |
 
-## Step 3 — Archive the meta-plan + sidecars
+## Step 3a — Meta-plan-gate revise (v0.3 behavior)
 
-Move these files (in one atomic sweep) to `.rejected-<timestamp>` suffixes:
+Used when the user is reviewing a drafted meta-plan and wants to back up to meta-research.
+
+Archive the meta-plan + sidecars (one timestamp sweep, same `<ts>` for grouping):
 - `sessions/active/<id>/meta-plan.md` → `meta-plan.md.rejected-<ts>`
 - `sessions/active/<id>/meta-plan-strategy.md` → `meta-plan-strategy.md.rejected-<ts>`
 - `sessions/active/<id>/meta-plan-review.md` → `meta-plan-review.md.rejected-<ts>`
 - `sessions/active/<id>/meta-plan-review-2.md` (if exists) → `meta-plan-review-2.md.rejected-<ts>`
 - `sessions/active/<id>/meta-plan-revisions.md` (if exists) → `meta-plan-revisions.md.rejected-<ts>`
 
-Use the same timestamp across all files in this sweep so a future investigator can group them.
-
-## Step 4 — Determine the meta-research round to kick off
+### Step 4 — Determine the meta-research round to kick off (Mode A continued)
 
 Read `sessions/active/<id>/meta-research/`. Find the highest existing `briefing-<N>.md`. The new round will be `N+1`.
 
@@ -78,15 +82,40 @@ Surface the mid-research gate (same format as `/mar:plan` Step 4a.gate). The use
 
 Iterate cap is shared with `/mar:iterate meta-research` — round 4+ triggers the soft hint.
 
+End of Mode A flow.
+
+## Step 3b — Phase-research-gate revise (v0.5 behavior)
+
+Used when the user is reviewing a drafted phase research document and wants to back up to meta-plan iteration. The motivation is "this phase's scope from meta-plan turns out wrong."
+
+Read the current phase id from session.md (`current_phase` field). Then:
+
+1. **Archive the current phase's research** (and skeptic output if present):
+   - `sessions/active/<id>/phases/<current_phase>/research.md` → `research.md.rejected-<ts>`
+   - `sessions/active/<id>/phases/<current_phase>/research-skeptic.md` (if exists) → `research-skeptic.md.rejected-<ts>`
+2. **Run the meta-plan-gate revise flow internally** — invoke the same logic as `/mar:iterate meta-plan "<note>"`:
+   - Set `current_stage: meta-plan`, `status: in-progress` on session.md (temporarily — gate will set it back to `awaiting-approval`).
+   - Archive existing meta-plan sidecars to `.iterated-<ts>` (matching `/mar:iterate meta-plan` semantics — they're stale once a new author pass runs).
+   - Dispatch `meta-plan-author-agent` with `mode: iterate`, `additional_direction: <note>`.
+   - Dispatch `meta-plan-skeptic-agent` round 1 against the updated plan.
+   - If skeptic verdict is `request-changes`, enter the internal refine loop (per `/mar:plan` Step 6.2a.4); else fire the meta-plan gate.
+3. **Log timeline**: `<ts> revise from phase-research (phase=<id>) — <note>`.
+
+After the meta-plan gate approves (whenever the user gets there), the next `/mar:plan` invocation re-enters phase research for the current phase. If the meta-plan iterate rescoped phases (e.g. merged this one into another), the user adjusts `current_phase` to match before re-entering — or the orchestrator detects rescope and surfaces the change.
+
+End of Mode B flow.
+
 ## Rules
 
-- Revise is valid **only** at the meta-plan gate. Reject elsewhere is a clearer match for "back up one stage."
-- Revise **always** preserves the original meta-plan as `.rejected-<ts>` — never deletes.
-- Revise feeds the note into role-research, not into the future plan. The new plan will be drafted from the updated synthesis after the meta-research gate is approved.
-- Revise does NOT change session.md's `## Why` block — the goal hasn't changed, only the framing of the research. (For goal changes, use `/mar:redirect`.)
-- Round-2 (or N+1) dispatches are subject to the existing iterate-cap soft hint (>3 rounds surface the suggestion).
+- Revise is valid at **two** gates only: meta-plan, and phase research. From any other location, refuse with a clear pointer to `/mar:iterate <gate>` or `/mar:reject <gate>`.
+- Revise **always** preserves the original artifacts as `.rejected-<ts>` (Mode A) or `.iterated-<ts>` (Mode B's meta-plan sidecars; the phase research is `.rejected-<ts>` because it's being abandoned, not re-iterated).
+- Revise does NOT change session.md's `## Why` block in either mode — the goal hasn't changed, only the framing. (For goal changes, use `/mar:redirect`.)
+- Mode A's iterate-cap soft hint applies (round 4+ surfaces the suggestion).
+- Mode B does not cap independently — it routes through `/mar:iterate meta-plan` which has its own internal skeptic refine cap.
 
 ## Hard rules
 
-- The meta-plan.md and its sidecars MUST be archived before round dispatch — otherwise the next /mar:plan invocation would see them and skip meta-research entirely.
-- The `human-direction-<N>.md` file MUST be written before role-agents dispatch, so it's part of the audit trail.
+- Mode A: meta-plan + sidecars MUST be archived before round dispatch.
+- Mode A: `human-direction-<N>.md` MUST be written before role-agents dispatch.
+- Mode B: phase research MUST be archived before re-entering meta-plan flow — otherwise the next `/mar:plan` would skip research at this phase.
+- Mode B: the user is on the meta-plan gate after this command completes. They must approve there before re-entering phase research.
