@@ -61,10 +61,14 @@ If user wants to refine without discarding, point them at `/mar:iterate <gate> "
 
 ### plan (phase-plan, Stage 2c)
 
-1. Move the phase's `plan.md` → `plan.md.rejected-<timestamp>`.
-2. Move the phase's `issue-body.md` → `issue-body.md.rejected-<timestamp>` (it's a derived view; rejecting plan.md invalidates it).
-3. Update session.md: `current_stage: research`, `status: in-progress`.
-4. Log timeline.
+1. Move the plan + all sidecars in one timestamp sweep (use the same `<ts>`):
+   - `plan.md` → `plan.md.rejected-<ts>`
+   - `plan-review.md` (if exists) → `plan-review.md.rejected-<ts>`
+   - `plan-review-2.md` (if exists) → `plan-review-2.md.rejected-<ts>`
+   - `plan-revisions.md` (if exists) → `plan-revisions.md.rejected-<ts>`
+   - `issue-body.md` → `issue-body.md.rejected-<ts>` (derived view; rejecting plan.md invalidates it)
+2. Update session.md: `current_stage: research`, `status: in-progress`. (The next /mar:plan will re-run Stage 2c from the author — research is reused unless research is also rejected.)
+3. Log timeline: `<ts> plan rejected (plan + review + issue-body archived)`.
 
 ### integrate
 

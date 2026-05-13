@@ -44,7 +44,7 @@ User wants more or different research before approving the plan.
    - level: matches what was originally produced (`meta` or `phase`)
    - inputs: session_id, (phase_id if phase level), goal, scope_hint
    - **`additional_direction: <direction>`** — agent **appends** to existing research.md (does not overwrite raw findings).
-3. After research-agent returns, re-dispatch `plan-agent` (`meta-plan-agent` or `phase-plan-agent` to match level) — it must regenerate plan.md from the updated research.
+3. After research-agent returns, re-dispatch `plan-agent` (`meta-plan-agent` or `phase-plan-author-agent` to match level) — it must regenerate plan.md from the updated research.
 4. **Re-derive issue-body** if a phase plan was regenerated:
    ```bash
    python3 ops/workflow/scripts/derive-issue-body.py --session <id> --phase <phase-id>
@@ -105,20 +105,32 @@ User wants to adjust the plan. In v4, iterate runs the **author in iterate mode*
 
 ### `plan`
 
-User wants to adjust the current phase plan.
+User wants to adjust the current phase plan. In v6, iterate runs the **author in iterate mode** with the user's direction, then re-runs the **skeptic** (fresh round 1) since the plan changed. The skeptic counter resets — `/mar:iterate plan` starts a new internal review loop, not a continuation of any prior one.
 
 1. Print breadcrumb: `[session: <id> | phase: <phase-id> | stage: plan → iterate]`.
-2. Dispatch `phase-plan-agent` with:
-   - inputs: session_id, phase_id, goal, size, guidance, research_path, meta_plan_path (if exists)
+2. **Archive stale skeptic artifacts.** Move (if present) to `.iterated-<ts>`:
+   - `plan-review.md` → `plan-review.md.iterated-<ts>`
+   - `plan-review-2.md` → `plan-review-2.md.iterated-<ts>`
+   - `plan-revisions.md` → `plan-revisions.md.iterated-<ts>`
+   Use a single `<ts>` for the sweep.
+3. Dispatch `phase-plan-author-agent` via Task:
+   - inputs: `session_id`, `phase_id`, `goal`, `size`, `guidance`, `research_path`, `meta_plan_path` (if exists), `mode: iterate`
    - **`additional_direction: <direction>`**
-3. Agent regenerates `plan.md` (single source of truth).
-4. **Re-derive issue-body** — mandatory:
+4. If the author returns `{"strategy_change_requested": true, "requested_strategy": "<name>"}`:
+   - Re-dispatch `phase-plan-author-agent` with `mode: draft` and the new strategy direction baked into `additional_direction`.
+5. Dispatch `phase-plan-skeptic-agent` round 1 (fresh):
+   - inputs: `session_id`, `phase_id`, `plan_path`, `research_path`, `meta_plan_path`, `round: 1`
+   - output: new `plan-review.md`
+6. Read the verdict:
+   - `verdict: approve` → continue to step 7 (re-derive + fire gate).
+   - `verdict: request-changes` → re-enter the internal refine loop (Step 6.2c.3 in `/mar:plan`).
+7. **Re-derive issue-body** — mandatory:
    ```bash
    python3 ops/workflow/scripts/derive-issue-body.py --session <id> --phase <phase-id>
    ```
    On non-zero exit → **halt** with stderr verbatim. The plan and the issue must agree.
-5. Update session.md timeline. Hold at plan gate.
-6. Show the standard plan-gate message.
+8. Update session.md timeline: `<ts> iterate plan — <direction>`. Hold at plan gate.
+9. Show the 5-option phase plan gate menu (see `/mar:plan` Step 7 for 2c).
 
 ### `integrate`
 

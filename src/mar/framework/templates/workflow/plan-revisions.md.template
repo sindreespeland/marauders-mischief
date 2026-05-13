@@ -1,0 +1,28 @@
+---
+session: {{SESSION_ID}}
+phase: {{PHASE_ID}}
+stage: plan-revisions
+generated: {{GENERATED}}
+---
+
+# Phase plan revisions
+
+Append one block per skeptic comment per round. The author writes this; the
+skeptic reads it in round 2 to assess responses.
+
+## Round {{ROUND}}
+
+### Re: [{{category}}] <comment title from review>
+
+**Action**: apply | won't fix | adjust
+
+**What the plan now says**: <if `apply` or `adjust`: the specific edit made,
+with plan section name. If `won't fix`: leave blank.>
+
+**Reasoning** (required for `won't fix` and `adjust`): <2–3 sentences. For
+`won't fix`: why the concern doesn't apply or is outweighed. For `adjust`:
+why the partial response is sufficient.>
+
+---
+
+(Repeat per comment. Order matches the review file's comment order.)

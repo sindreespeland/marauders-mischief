@@ -26,7 +26,7 @@ If preconditions fail, error stating which condition was not met.
 ### research
 
 1. Update session.md: `status: in-progress`, advance `current_stage` to `plan` (the planning sub-stage that follows research at this level). Timeline: `<ts> research approved`.
-2. Re-enter `/mar:plan`'s Step 6 (run plan-agent — meta-plan-agent for meta level, phase-plan-agent for phase level). Do NOT re-run research.
+2. Re-enter `/mar:plan`'s Step 6 (run plan-agent — `meta-plan-author-agent` for meta level, `phase-plan-author-agent` for phase level). Do NOT re-run research.
 3. Report: "Research approved. Running plan-agent next."
 
 ### meta-research (v3 mid-research gate — L/XL only)
