@@ -126,6 +126,36 @@ Concrete scenarios the tester-agent runs at Stage 5 (functional / behavior valid
 - <scenario — invocation + expected observable outcome>
 - <scenario>
 
+## Build steps
+
+Sub-todos for `execute-step-agent`. Each step gets its own fresh-context
+dispatch. **No step should exceed ~2 hours of focused work** — if it feels
+bigger, split it. Step ordering must match the chosen Implementation
+strategy.
+
+For S phases, one step is fine ("Main implementation"). For agentic phases,
+steps map to the strategy's natural rhythm — `eval-first` starts with the
+eval set; `walking-skeleton` starts with stubs; `tool-by-tool` is one tool
+per step.
+
+### Step 1 — <short imperative name>
+
+**What**: <2-3 sentence description of what this step delivers — concrete,
+not abstract.>
+**Scope**: <backtick-wrapped paths this step writes to, subset of plan §Scope>
+**Output state**: <what the next step can rely on after this — files exist,
+behavior X works, class Y available with these methods, etc.>
+**Verify** (optional): `<command>` — `<acceptance criterion>` (declare only
+when this step has a measurable success criterion the orchestrator should
+check before advancing — common for `eval-first` / `prompt-first` strategies
+and for steps that must produce a working slice end-to-end)
+
+### Step 2 — <name>
+...
+
+(For agentic strategies, consider declaring `Verify` on the final step that
+must hit the eval threshold from the Eval matrix.)
+
 ## Prompt design
 
 _Skip if the phase ships no prompts — mark `_n/a — no prompt-shipping in this phase_` and move on. Required when the phase ships LLM prompts (system prompts, few-shot, tool definitions)._

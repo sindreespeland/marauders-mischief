@@ -70,6 +70,15 @@ Standard checks (always fire):
 8. **`[QUESTION]` budget.** Per guidance mode: `light` 0–2, `normal` 2–4, `deep` 4–8. Out of band → comment.
 9. **Open unknowns from research handled.** Items in research §5 should appear as `[QUESTION]`s in the plan or be explicitly resolved to `[ASSUMED]`.
 
+### v7 Build-steps checks (always fire)
+
+10. **Build steps populated.** Plan has a `## Build steps` section with ≥1 step. Empty → `[blocker]`.
+11. **No step too large.** Soft cap: no single step describes >~2 hours of focused work. Oversized steps → `[must-fix]`. (Heuristic: if a step's "What" lists more than ~5 distinct deliverables, it's too big.)
+12. **Step ordering matches strategy.** E.g. `TDD-first` but step 1 writes implementation before tests → `[must-fix]`. `walking-skeleton` but step 1 implements one full feature instead of stubbing all surfaces → `[must-fix]`.
+13. **Output state concreteness.** Each step's "Output state" must name concrete artifacts the next step can rely on (file paths, function names, behaviors). Vague output state ("things work") → `[must-fix]`.
+14. **Step scope ⊆ plan scope.** Every step's declared scope must be a subset of the plan's `## Scope`. Mismatch → `[blocker]`.
+15. **AI strategies declare Verify on at least one step.** If strategy is `eval-first`, `prompt-first`, or `tool-by-tool`, at least one step must declare a `Verify` command — usually the final step that hits the eval threshold or end-to-end integration. Missing → `[must-fix]`.
+
 ### Conditional AI-aware checks (only fire when the phase declares LLM/agentic involvement)
 
 A phase "declares LLM involvement" if any of:
