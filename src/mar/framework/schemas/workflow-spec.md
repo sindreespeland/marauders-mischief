@@ -1,4 +1,4 @@
-# mar-workflow — Development Session Framework (v5)
+# mar-workflow — Development Session Framework (v6)
 
 Custom AI-native development workflow for this project. Two-level decomposition (session → phases → stages), contract-shaped plans, fresh-context review + functional tester at Stage 5, 3-way iterate-able gates, plan.md as single source of truth.
 
@@ -6,7 +6,9 @@ Custom AI-native development workflow for this project. Two-level decomposition 
 
 **v4 addition (carried)**: Stage 2a's plan step expands into a strategist → author → skeptic flow. The strategist picks a decomposition strategy from a named catalogue (tracer-bullet / risk-first / value-first / user-journey / integration-by-integration / spike-then-build) and surfaces alternatives. The author writes the plan against that strategy. The skeptic adversarially reviews in fresh context with a verdict + categorized comments; up to 2 internal refine rounds before the user-facing meta-plan gate fires. The gate offers 4 options: approve, iterate (in place), revise (back up to meta-research with a note), redirect (full reset with a new direction). `/mar:replan` is deprecated; `/mar:redirect` replaces it.
 
-**v5 addition**: Stage 1 (phase research) gets a 5-section structured output schema and a hypothesis-driven prompt — `research-agent` surfaces options, distills external API docs, finds reference patterns, carries inherited constraints, names open unknowns. The line between research and planning is enforced: research surfaces, phase-plan-agent decides. For L/XL phases or `deep` guidance, an optional `phase-research-skeptic-agent` runs a 1-round adversarial review. The phase research gate gets a 4-option menu (approve / iterate / revise meta-plan / reject) and fires in more modes — `normal` mode now gates L/XL phase research, not just `interactive`. `/mar:revise` extends to be valid at the phase research gate, routing to meta-plan iteration.
+**v5 addition (carried)**: Stage 1 (phase research) gets a 5-section structured output schema and a hypothesis-driven prompt — `research-agent` surfaces options, distills external API docs, finds reference patterns, carries inherited constraints, names open unknowns. The line between research and planning is enforced: research surfaces, phase-plan-agent decides. For L/XL phases or `deep` guidance, an optional `phase-research-skeptic-agent` runs a 1-round adversarial review. The phase research gate gets a 4-option menu (approve / iterate / revise meta-plan / reject) and fires in more modes — `normal` mode now gates L/XL phase research, not just `interactive`. `/mar:revise` extends to be valid at the phase research gate, routing to meta-plan iteration.
+
+**v6 addition**: Stage 2c (phase planning) gets the strategist-author-skeptic pattern at per-phase grain. `phase-plan-agent` is renamed to `phase-plan-author-agent` (3 modes: draft/refine/iterate) and consumes the v0.5 5-section research properly — picks libraries from research's landscape, uses external API surface to inform contracts, adapts research's reference patterns, carries inherited constraints, passes open unknowns through as `[QUESTION]` marks. A new `phase-plan-skeptic-agent` runs adversarial fresh-context review with verdict + categorized comments; up to 2 internal refine rounds before the user-facing phase plan gate fires. The implementation strategy catalogue gains 3 AI-native entries (`eval-first`, `prompt-first`, `tool-by-tool`); plan.md.template gains 3 optional sections for AI/agentic phases (LLM/Model decisions, Eval matrix, Prompt design). The phase plan gate gets a 5-option menu (approve / iterate / revise research / revise meta-plan / reject). `/mar:revise` extends further: at phase plan gate, target can be `research` (back up to phase research) or `meta-plan` (back up further).
 
 **Rollout state**: Step 1 is implemented — agent-only execution against the local repo. Step 2 (issue/PR creation, worktree-per-phase, agents posting to PR, hard-block on `gh` failures during the run) remains deferred.
 
@@ -111,6 +113,7 @@ Gates: `research`, `meta-research` (v3), `meta-plan`, `issue-scaffolding`, `plan
 - **review-wall hit** — review-agent ↔ refine-agent loop hit its 3-round cap
 - **tester-fail after cap** — tester-agent ↔ refine-agent loop hit its 2-round cap
 - **phase-research-wall hit** (v5) — phase-research-skeptic-agent flagged a `[blocker]` and research-agent's 1-round refine didn't address it convincingly
+- **phase-plan-review-wall hit** (v6) — phase-plan-skeptic-agent round 2 still verdicts `request-changes` after author refine
 - `[QUESTION]` present on `synthesis.md` in autonomous mode (mid-research auto-pass requires zero unresolved questions)
 - `[QUESTION]` present on plan in autonomous mode
 - **gh failure** (Step 2) — hard block on issue/PR create or edit failure
@@ -167,6 +170,8 @@ All agents are **Opus 4.7**. Thinking spectrum: `medium / high / xhigh / max`. N
 |---|---|---|
 | research-agent | high | phase-level research (v5): hypothesis-driven, 5-section structured output (library landscape / external API surface / reference patterns / inherited constraints / open unknowns). Surfaces options; does not decide. |
 | **phase-research-skeptic-agent** | **xhigh** | optional adversarial review of phase research; verdict + categorized comments (v5) |
+| **phase-plan-author-agent** | **xhigh** | writes phase plan against the v0.5 research; supports `draft` / `refine` / `iterate` modes; picks implementation strategy from 10-entry catalogue (7 traditional + 3 AI-native) (v6 — renamed from `phase-plan-agent`) |
+| **phase-plan-skeptic-agent** | **xhigh** | adversarial fresh-context review of phase plan; verdict + `[blocker]`/`[must-fix]`/`[nit]` comments; 5 conditional AI-aware checks (v6) |
 | **product-research-agent** | high | meta-research role: JTBD framing (v3) |
 | **domain-research-agent** | high | meta-research role: codebase surfaces (extension) or stack proposal (greenfield) (v3) |
 | **prior-art-research-agent** | high | meta-research role: 2–3 reference patterns from outside the repo (v3) |
@@ -177,7 +182,6 @@ All agents are **Opus 4.7**. Thinking spectrum: `medium / high / xhigh / max`. N
 | **meta-plan-strategist-agent** | high | picks a decomposition strategy from the catalogue, writes `meta-plan-strategy.md` with alternatives (v4) |
 | **meta-plan-author-agent** | max | writes `meta-plan.md` against the chosen strategy (renamed from `meta-plan-agent`); supports `draft` / `refine` / `iterate` modes (v4) |
 | **meta-plan-skeptic-agent** | xhigh | adversarial fresh-context review of the meta-plan; verdict + `[blocker]`/`[must-fix]`/`[nit]` comments (v4) |
-| phase-plan-agent | xhigh | plan.md (Stage 2c) |
 | execute-agent | xhigh | implement the plan |
 | test-agent | medium | run declared Test matrix |
 | refine-agent | high | patch failures + PR comments |
@@ -385,7 +389,7 @@ After plan regeneration: `derive-issue-body.py` runs automatically. **Hard-block
 ### Gate actions
 - `/mar:approve <gate>` — advance. Valid gates: `research`, `meta-research`, `meta-plan`, `issue-scaffolding`, `plan`, `integrate`.
 - `/mar:iterate <gate> "<direction>"` — refine without losing position. Valid gates: `research`, `meta-research`, `meta-plan`, `plan`, `integrate` (issue-scaffolding is not iterable).
-- `/mar:revise meta-plan "<note>"` (v4 / v5) — back up with a note. Valid at **two** gates: (a) from the meta-plan gate, backs up to meta-research and triggers a targeted round N+1 of role-research; (b) from the phase research gate (v5), backs up to meta-plan iteration when the phase scope from meta-plan turns out wrong. Target is always `meta-plan` — that's where you're backing up *to*; the current gate is detected from session state.
+- `/mar:revise <target> "<note>"` (v4 / v5 / v6) — back up with a note. Valid at **three** gates: (a) from the meta-plan gate, target=`meta-plan`, backs up to meta-research; (b) from the phase research gate (v5), target=`meta-plan`, backs up to meta-plan iteration; (c) from the phase plan gate (v6), target ∈ {`research`, `meta-plan`} — `research` backs up to phase research, `meta-plan` backs up further. Target names the gate being backed up *to*; the current gate is detected from session state.
 - `/mar:redirect "<new direction>"` (v4) — pivot the session: discard plan + research, prepend the new direction to `session.md`'s `## Why`, restart from meta-research round 1. Preserves session id, kind, roles, size, guidance, autonomy, and `.brain/` references. Valid at meta-research and meta-plan gates only (would orphan issues after Stage 2b).
 - `/mar:reject <gate>` — discard the gate's artifact and revert to the prior stage. Still works at meta-plan but is not shown in the v4 gate menu (use `/mar:redirect` for pivots, `/mar:stop` to genuinely abandon).
 - `/mar:replan` (deprecated v0.3, removed v0.4) — prints a migration hint pointing at `/mar:redirect`. No destructive action.

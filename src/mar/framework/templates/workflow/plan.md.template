@@ -16,6 +16,30 @@ Public API, inputs/outputs, invariants, idempotency, error semantics.
 
 What does this phase expose? What guarantees does it provide? What happens on failure?
 
+For phases that ship LLM/agentic surfaces, include tool/function-call definitions here (not buried in Approach).
+
+## Implementation strategy
+
+**[DECIDED]** Strategy: `<name from catalogue>`.
+
+<one-paragraph rationale tying this strategy to research findings. Why this
+strategy and not the alternatives? Catalogue: tracer-bullet, TDD-first,
+walking-skeleton, vertical-slice, API-first, bottom-up, top-down,
+pattern-adapt, eval-first (AI), prompt-first (AI), tool-by-tool (AI).>
+
+**Watch out for**:
+- <one thing the author should keep in mind given this strategy>
+- <another, if any>
+
+## Library decisions
+
+Each library this phase will use, picked from research §1 Library landscape.
+
+- **[DECIDED]** `<lib>` `<version pin>` — <one-line rationale citing research §1, e.g. "picked over <alt> because <reason from synthesis or research>">
+- **[DECIDED]** `<lib>` `<version pin>` — <rationale>
+
+For brownfield phases: `_inherited — matches existing pattern at <path>_`.
+
 ## Non-functional
 
 - **Perf budget**: <target — e.g. p95 < 200ms at 100 rps; or "n/a — internal CLI">
@@ -26,20 +50,21 @@ What does this phase expose? What guarantees does it provide? What happens on fa
 ## Definition of Done
 
 - [ ] All Test matrix rows green
+- [ ] All Eval matrix rows pass threshold (if applicable)
 - [ ] Lint clean (per declared command in Test matrix)
 - [ ] Types clean (per declared command in Test matrix)
 - [ ] Docs updated (README / inline / CHANGELOG if applicable)
 - [ ] Telemetry wired per NFR
 - [ ] No new deps unjustified (new deps → STACK.md writeback at integrate)
 - [ ] Rollback plan documented (for irreversible changes)
-- [ ] <service-specific items inherited from `services/{{SERVICE}}/CLAUDE.md`>
+- [ ] <items inherited from root `CLAUDE.md` if it declares a `## Definition of Done` section>
 
 ## Scope
 
 Files this phase will touch:
 
-- `services/{{SERVICE}}/<path>`
-- `services/{{SERVICE}}/<path>`
+- `<path>`
+- `<path>`
 
 Files this phase WILL NOT touch (explicit boundary):
 
@@ -60,6 +85,18 @@ Guidance-mode target:
 - `normal` — 2–4 `[QUESTION]`s
 - `deep` — 4–8 `[QUESTION]`s
 
+Cite research §3 (reference patterns) and §4 (inherited constraints) when those findings shape a decision.
+
+## LLM/Model decisions
+
+_Skip if the phase has no LLM involvement — mark `_n/a — no LLM involvement_` and move on. Required when any of: Contract mentions an LLM call/model/agent; Library decisions includes an LLM client; Implementation strategy is `eval-first` / `prompt-first` / `tool-by-tool`._
+
+- **[DECIDED]** Model: `<provider/model-id>` (e.g. `anthropic/claude-3-7-sonnet`, `openai/gpt-4o-2024-08-06`)
+- **[DECIDED]** Parse strategy: <JSON mode | function calling | regex extraction | unstructured> — <why this fits>
+- **[DECIDED]** Parse-failure handling: <retry-once | fallback-to-text | abort-and-surface> — <rationale>
+- **[DECIDED]** Token budget per request: <max input / max output> — <why this fits the phase's latency/cost target>
+- **[ASSUMED]** Latency/cost target: <p95 latency | cost per call> — <flag for review>
+
 ## Test matrix
 
 | Kind | Command | Acceptance |
@@ -68,9 +105,19 @@ Guidance-mode target:
 | lint | <ruff / eslint / golangci-lint cmd> | clean |
 | types | <mypy / tsc / etc> | clean |
 | functional | see tester-agent scenarios below | criteria 1–N met |
-| eval (AI features) | <eval cmd> | <pass-rate threshold> |
 
 Drop rows that don't apply. Add rows for project-specific gates (e.g. coverage, contract tests).
+
+## Eval matrix
+
+_Skip if all behavior is deterministic — mark `_n/a — all behavior is deterministic_` and move on. Required when the phase ships LLM/stochastic behavior._
+
+| Eval set | Scoring metric | Threshold |
+|---|---|---|
+| `<path/to/eval-set.jsonl>` (N examples) | <metric — e.g. exact-match, rubric-score, BLEU> | ≥<threshold> |
+| `<path/to/edge-cases.jsonl>` (N examples) | <metric> | ≥<threshold> |
+
+Each row has an input set, a scoring approach, and a measurable threshold. Execute-agent writes both the eval data fixtures and the eval scripts as part of the implementation; test-agent runs them in Stage 4.
 
 ## Tester scenarios
 
@@ -79,11 +126,20 @@ Concrete scenarios the tester-agent runs at Stage 5 (functional / behavior valid
 - <scenario — invocation + expected observable outcome>
 - <scenario>
 
+## Prompt design
+
+_Skip if the phase ships no prompts — mark `_n/a — no prompt-shipping in this phase_` and move on. Required when the phase ships LLM prompts (system prompts, few-shot, tool definitions)._
+
+- **Shape**: <role / instructions / few-shot / tools / output format — which sections the prompt is composed of>
+- **Where it lives**: <inline in code | `prompts/<name>.md` | external config>
+- **Versioning**: <how prompt revisions are tracked — git, semver-tagged files, prompt registry, etc.>
+- **Few-shot examples** (if used): <where they come from — eval set, hand-curated, generated>
+
 ## Success criteria
 
-Each cites a Test matrix row.
+Each cites a Test matrix or Eval matrix row.
 
-1. <measurable outcome> — verified by: <which Test matrix row>
+1. <measurable outcome> — verified by: <which Test matrix or Eval matrix row>
 2. <measurable outcome> — verified by: <which row>
 
 ## Risks

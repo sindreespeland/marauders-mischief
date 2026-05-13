@@ -273,7 +273,7 @@ The refine loop is internal; user-initiated `/mar:iterate meta-plan` resets the 
 This stage doesn't dispatch an agent. The orchestrator itself derives proposed issue bodies from the meta-plan, then creates real GitHub issues in the current repo via `gh`.
 
 For each phase in meta-plan:
-1. Generate a stub issue body using `ops/workflow/templates/issue-body.md.template`. Phase 1 may get fuller content if its phase-plan-agent has already run; stubs otherwise.
+1. Generate a stub issue body using `ops/workflow/templates/issue-body.md.template`. Phase 1 may get fuller content if its phase-plan-author-agent has already run; stubs otherwise.
 2. Concatenate all stub bodies into one preview file: `sessions/active/<id>/proposed-issue-bodies.md`. Each body separated by a `---` divider with its phase ID as section header.
 
 **Issue creation — branch by autonomy:**
@@ -288,21 +288,65 @@ For each phase in meta-plan:
 
 **No more "preview-only forever" mode.** The script always runs; the only difference is whether it runs immediately (autonomous) or on user approval (interactive).
 
-### Stage 2c — Phase plan
+### Stage 2c — Phase plan (v6: author → skeptic)
 
-Dispatch `phase-plan-agent`:
-- inputs: session_id, phase_id, goal, size, guidance, research_path, meta_plan_path (if exists)
-- output: `sessions/active/<id>/phases/<phase_id>/plan.md`
+Stage 2c has an internal state machine — author drafts the plan, skeptic adversarially reviews, author refines if needed (capped at 2 skeptic rounds), then the phase plan gate fires to the user. Determine where you are by artifacts on disk:
 
-After phase-plan-agent returns successfully, **derive the issue body**:
+| Phase-plan files | Action |
+|---|---|
+| `research.md` exists, `plan.md` missing | Run **author** in `draft` mode (Step 6.2c.1) |
+| `plan.md` exists, `plan-review.md` missing | Run **skeptic** round 1 (Step 6.2c.2) |
+| `plan-review.md` verdict `approve` | Run derive-issue-body, then fire phase plan gate (Step 6.2c.4) |
+| `plan-review.md` verdict `request-changes`, `plan-revisions.md` missing or pre-round-1 | Run **author** in `refine` mode (Step 6.2c.3) |
+| `plan-revisions.md` updated, `plan-review-2.md` missing | Run **skeptic** round 2 |
+| `plan-review-2.md` verdict `approve` | Run derive-issue-body, then fire phase plan gate (Step 6.2c.4) |
+| `plan-review-2.md` verdict `request-changes` | **Safeguard fires: `phase-plan-review-wall hit`** — halt regardless of autonomy mode |
+
+Stage 2c produces `plan.md` (canonical) plus sidecar files: `plan-review.md`, optionally `plan-review-2.md`, optionally `plan-revisions.md`, and `issue-body.md` (derived).
+
+#### Step 6.2c.1 — Author (draft mode)
+
+Dispatch `phase-plan-author-agent` via Task:
+- inputs: `session_id`, `phase_id`, `goal`, `size`, `guidance`, `research_path` = `phases/<id>/research.md`, `meta_plan_path` = `meta-plan.md` (if L/XL), `mode: draft`
+- output: `sessions/active/<session_id>/phases/<phase_id>/plan.md`
+
+Verify the file exists with all v6 sections populated (Implementation strategy, Library decisions, plus the carried-over v2 sections). Continue to Step 6.2c.2.
+
+#### Step 6.2c.2 — Skeptic (round 1)
+
+Dispatch `phase-plan-skeptic-agent` via Task:
+- inputs: `session_id`, `phase_id`, `plan_path`, `research_path`, `meta_plan_path` (if applicable), `round: 1`
+- output: `sessions/active/<session_id>/phases/<phase_id>/plan-review.md`
+
+Read the verdict from frontmatter:
+- `verdict: approve` → continue to Step 6.2c.4.
+- `verdict: request-changes` → continue to Step 6.2c.3.
+
+#### Step 6.2c.3 — Author (refine mode)
+
+Dispatch `phase-plan-author-agent` via Task:
+- inputs: same as draft, plus `mode: refine`, `review_path` = `plan-review.md`
+- effect: patches `plan.md` in place; appends to `plan-revisions.md`.
+
+Then dispatch skeptic round 2:
+- `phase-plan-skeptic-agent` with `round: 2`, `prior_review_path` = `plan-review.md`, `revisions_path` = `plan-revisions.md`
+- output: `plan-review-2.md`
+
+Read the round-2 verdict:
+- `verdict: approve` → continue to Step 6.2c.4.
+- `verdict: request-changes` → fire **`phase-plan-review-wall hit`** safeguard. Halt regardless of autonomy mode. Surface to user: "Skeptic round 2 still request-changes. Round cap (2) hit. Options: /mar:approve plan (force-pass), /mar:iterate plan \"<note>\" (your turn to direct), /mar:revise research \"<note>\" (back up to research), /mar:revise meta-plan \"<note>\" (back up further)."
+
+#### Step 6.2c.4 — Derive issue body
 
 ```bash
 python3 ops/workflow/scripts/derive-issue-body.py --session <id> --phase <phase-id>
 ```
 
-**Hard-block on non-zero exit.** Surface the script's stderr verbatim and stop. The plan and the derived view must agree, or we don't move.
+**Hard-block on non-zero exit.** Surface stderr verbatim and stop. plan.md and the derived view must agree.
 
-Log derivation in session.md timeline: `<ts> derived issue-body for <phase_id>`.
+Log: `<ts> derived issue-body for <phase_id>`.
+
+The internal refine loop is hidden from the user; user-initiated `/mar:iterate plan` resets the skeptic counter (see iterate.md).
 
 ## Step 7 — Sub-stage gate (branch by autonomy)
 
@@ -328,7 +372,7 @@ Approve, iterate, or reject:
 Stage-specific summary lines:
 - 2a: `Strategy: <name>` | `Alternatives: <a>, <b>` | `Phases: <N>` | `Skeptic verdict: <pass | revisions-applied (round <N>)>` | `Open [QUESTION]s: <K>`
 - 2b: `Phases scaffolded: <N>` | `Issues will be created in <owner/repo> on /mar:approve issue-scaffolding`
-- 2c: `Scope: <N files>` | `DoD items: <count>` | `[QUESTION]s: <K>` | `Test matrix rows: <count>`
+- 2c: `Strategy: <name>` | `Library picks: <N>` | `Skeptic verdict: <pass | revisions-applied (round <N>)>` | `Scope: <N files>` | `DoD items: <count>` | `[QUESTION]s: <K>` | `Test matrix rows: <count>` | `Eval matrix rows: <count or "n/a">`
 
 For 2a specifically, replace the standard "approve / iterate / reject" options block with the **4-option meta-plan gate menu**:
 
@@ -340,7 +384,18 @@ What now?
   /mar:redirect "<new direction>"         → reset: discard plan + research, restart with new direction
 ```
 
-(For 2b and 2c, the standard `approve / iterate / reject` options apply.)
+For 2c specifically, replace the standard options block with the **5-option phase plan gate menu**:
+
+```
+What now?
+  /mar:approve plan                       → proceed to execute (Stage 3)
+  /mar:iterate plan "<note>"              → tweak the plan in place (resets skeptic counter)
+  /mar:revise research "<note>"           → back up: research was thin / missed X
+  /mar:revise meta-plan "<note>"          → back up further: this phase's scope from meta-plan is wrong
+  /mar:reject plan                        → discard plan, return to research (no direction)
+```
+
+(For 2b, the standard `approve / iterate / reject` options apply.)
 
 Update `session.md`: `current_stage: <2a|2b|2c>`, `status: awaiting-approval`, `last_activity: now`. Stop.
 

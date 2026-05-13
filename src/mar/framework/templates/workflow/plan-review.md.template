@@ -1,0 +1,34 @@
+---
+session: {{SESSION_ID}}
+phase: {{PHASE_ID}}
+stage: plan-review
+round: {{ROUND}}
+generated: {{GENERATED}}
+verdict: {{VERDICT}}
+plan_read: {{PLAN_PATH}}
+research_read: {{RESEARCH_PATH}}
+meta_plan_read: {{META_PLAN_PATH}}
+ai_checks_fired: {{AI_CHECKS_FIRED}}
+---
+
+# Phase plan review — round {{ROUND}}
+
+## Verdict: {{VERDICT}}
+
+<one-line summary of the review's bottom line>
+
+## Comments
+
+<all `[blocker]` first, then `[must-fix]`, then `[nit]`. ≤8 total.
+If none, write: `_None — plan is solid as drafted._`>
+
+### [{{category}}] <one-line title>
+**Location**: <plan section name>
+**Issue**: <2–3 sentences — what's wrong, why it matters, what the plan currently says>
+**Suggested resolution**: <one line — what would fix it, not how to write it>
+
+## Round 1 follow-up
+
+<only populated in round 2 — bulleted assessment of how the author handled
+round-1 comments. Flag any unconvincing `won't fix` responses as new
+`[must-fix]` entries in the Comments section above.>
