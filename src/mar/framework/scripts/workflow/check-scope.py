@@ -177,25 +177,6 @@ def is_session_stale(session_text: str, max_hours: float = STALE_HOURS) -> bool:
     return now - dt > timedelta(hours=max_hours)
 
 
-def extract_submodule_boundary(session_text: str) -> str | None:
-    """Extract `submodule_boundary` from session.md frontmatter.
-
-    Set for `real` submodule-backed services — pins writes to the submodule
-    directory regardless of what any phase plan declares. Returns None when
-    unset (standard plan-scope enforcement applies).
-    """
-    m = re.search(r"^submodule_boundary:\s*(.+?)\s*$", session_text, re.MULTILINE)
-    if not m:
-        return None
-    raw = m.group(1).strip().strip('"\'')
-    if raw in ("", "null", "none", "-", "~"):
-        return None
-    # Normalize — boundaries are always directories, want trailing slash for clarity.
-    if not raw.endswith("/"):
-        raw += "/"
-    return raw.lstrip("./")
-
-
 def extract_scope(plan_text: str) -> tuple[list[str], list[str]]:
     """Parse the `## Scope` section into (allow, deny) pattern lists.
 
@@ -302,21 +283,6 @@ def main() -> None:
             f"or /mar:stop to make session state explicit."
         )
         emit_allow()
-
-    # Submodule boundary (tier 1): hard block outside the submodule dir for
-    # `real`-service sessions, regardless of plan scope. Session artifacts
-    # under `sessions/**` already passed via ALWAYS_ALLOW above.
-    boundary = extract_submodule_boundary(session_text)
-    if boundary is not None:
-        rel_norm = rel.lstrip("./")
-        if not (rel_norm == boundary.rstrip("/") or rel_norm.startswith(boundary)):
-            emit_deny(
-                f"Submodule-boundary violation: '{rel}' is outside "
-                f"'{boundary}' for this session's real service. "
-                f"Autonomous-mode and real-service sessions may only write "
-                f"inside the submodule or under sessions/. Return "
-                f"replan-needed to the caller rather than retrying."
-            )
 
     phase_match = re.search(
         r"^current_phase:\s*(.+?)\s*$", session_text, re.MULTILINE

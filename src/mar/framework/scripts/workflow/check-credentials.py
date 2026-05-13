@@ -25,7 +25,7 @@ Credentials block schema (in meta-plan.md or session.md):
 
     - name: TELEGRAM_BOT_TOKEN
       scope: project
-      location: services/<service>/.env
+      location: .env
       setup: /newbot via @BotFather; one bot per project
 
 `scope`:
@@ -33,9 +33,10 @@ Credentials block schema (in meta-plan.md or session.md):
                 1. process env (`os.environ`)
                 2. ~/.config/mar/credentials.env (key=value lines)
                 3. shell rc files (~/.bashrc, ~/.zshrc) — name presence only
-  - `project` — per-project. Looked up in `location` (typically
-                services/<service>/.env). `services/<service>` placeholder is
-                substituted from session.md `service:` field.
+  - `project` — per-project. Looked up in `location` (default: `.env` at the
+                repo root, gitignored). Legacy `<service>` placeholders in
+                location strings are treated as a no-op (substituted to empty
+                string) for backward compatibility with v0.3-era plans.
 
 `location` is informational for `global` scope (the script searches the
 documented order above). For `project` scope it is authoritative.
@@ -149,9 +150,15 @@ def parse_credentials_block(block: str) -> list[dict[str, str]]:
     return creds
 
 
-def expand_location(loc: str, service: str | None) -> Path:
-    loc = loc.replace("<service>", service or "<unset>")
-    loc = loc.replace("{{SERVICE}}", service or "<unset>")
+def expand_location(loc: str) -> Path:
+    # Legacy <service> / {{SERVICE}} placeholders from v0.3-era plans are
+    # collapsed to empty string (the framework no longer carries a service
+    # axis). Plans written under v0.4+ should use `.env` directly.
+    loc = loc.replace("services/<service>/", "").replace("<service>/", "")
+    loc = loc.replace("services/{{SERVICE}}/", "").replace("{{SERVICE}}/", "")
+    loc = loc.replace("<service>", "").replace("{{SERVICE}}", "")
+    if not loc:
+        loc = ".env"
     p = Path(loc).expanduser()
     if not p.is_absolute():
         p = ROOT / p
@@ -209,7 +216,7 @@ def is_project_present(name: str, location: Path) -> bool:
     return env_file_has_key(location, name)
 
 
-def check_one(cred: dict[str, str], service: str | None) -> tuple[bool, dict[str, str]]:
+def check_one(cred: dict[str, str]) -> tuple[bool, dict[str, str]]:
     """Return (present, descriptor)."""
     name = cred.get("name", "")
     scope = cred.get("scope", "global").lower()
@@ -221,14 +228,17 @@ def check_one(cred: dict[str, str], service: str | None) -> tuple[bool, dict[str
 
     if scope == "global":
         present = is_global_present(name)
-        loc_display = location_str or f"~/.config/mar/credentials.env or env/shell rc"
+        loc_display = location_str or "~/.config/mar/credentials.env or env/shell rc"
     elif scope == "project":
         if not location_str:
-            # Default to the service's .env
-            location_str = f"services/{service}/.env" if service else "<unset>/.env"
-        loc_path = expand_location(location_str, service)
+            location_str = ".env"
+        loc_path = expand_location(location_str)
         present = is_project_present(name, loc_path)
-        loc_display = str(loc_path.relative_to(ROOT)) if loc_path.is_relative_to(ROOT) else str(loc_path)
+        loc_display = (
+            str(loc_path.relative_to(ROOT))
+            if loc_path.is_relative_to(ROOT)
+            else str(loc_path)
+        )
     else:
         # Unknown scope — treat as not-present so the user notices.
         present = False
@@ -248,8 +258,7 @@ def main() -> int:
     ap.add_argument("--json", action="store_true", help="Always output JSON")
     args = ap.parse_args()
 
-    _, fm = read_session_md(args.session)
-    service = fm.get("service")
+    read_session_md(args.session)  # validates session exists
 
     block = find_credentials_block(args.session)
     if not block:
@@ -271,7 +280,7 @@ def main() -> int:
     missing: list[dict[str, str]] = []
     present: list[dict[str, str]] = []
     for c in creds:
-        ok, desc = check_one(c, service)
+        ok, desc = check_one(c)
         if not desc:
             continue
         (present if ok else missing).append(desc)

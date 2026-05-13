@@ -80,7 +80,7 @@ Session-level credentials roster (the union of credentials needed across all pha
 
 `scope`:
   - `global` — reusable across projects (e.g. ANTHROPIC_API_KEY, OPENAI_API_KEY, GITHUB_TOKEN). Lives in `~/.config/mar/credentials.env` or shell env. The script searches process env, that file, then ~/.bashrc / ~/.zshrc / ~/.profile.
-  - `project` — per-project (e.g. TELEGRAM_BOT_TOKEN — bot tokens are issued per-bot by @BotFather). Lives in `services/<service>/.env`.
+  - `project` — per-project (e.g. TELEGRAM_BOT_TOKEN — bot tokens are issued per-bot by @BotFather). Lives in `.env` at the repo root (gitignored).
 
 If no credentials are needed for this session (pure-doc work, no external APIs), write `none` and the gate trivially passes.
 
@@ -97,7 +97,7 @@ If no credentials are needed for this session (pure-doc work, no external APIs),
 
 - name: TELEGRAM_BOT_TOKEN
   scope: project
-  location: services/<service>/.env
+  location: .env
   setup: /newbot via @BotFather; one bot per project (token is bot-specific)
 ```
 

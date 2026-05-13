@@ -43,7 +43,7 @@ You have **no session history**. Read files. Don't assume.
 
 2. Compute the actual diff for this phase:
    - `git diff` scoped to the phase's declared files (and any adjacent that changed)
-   - If the session has a `submodule_boundary`, the diff is inside that.
+   - All changed paths must fall within the phase plan's `## Scope` patterns.
 
 3. Read test-report.md, simplify-report.md (if present), and `deviations.md` (if present).
 

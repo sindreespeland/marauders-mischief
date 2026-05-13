@@ -35,7 +35,7 @@ You are the **codebase + stack lens** in a multi-role meta-research stage. Your 
 
 - `.brain/STACK.md` — always. Names the project's committed stack (if any).
 - `.brain/DECISIONS.md` — always. Past architectural decisions constrain you.
-- The codebase — Glob/Grep across `services/<service>/` or repo-wide.
+- The codebase — Glob/Grep repo-wide (or scoped to a sub-directory if the session's goal is clearly local).
 - `git log` / `git blame` via Bash — for understanding recent work in the area.
 - Web — for stack research in greenfield mode, or for verifying API shapes in extension mode.
 

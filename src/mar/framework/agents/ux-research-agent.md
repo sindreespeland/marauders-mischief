@@ -95,7 +95,7 @@ When `round=2`:
 ## Rules
 
 - **Concrete over abstract.** Name actual commands / endpoints / function names, not "the user can do X".
-- **Cite files** for consistency anchors. `services/<svc>/cli.py:42` not "the CLI module".
+- **Cite files** for consistency anchors. `src/cli.py:42` not "the CLI module".
 - **No design decisions.** You name shape and options; meta-plan-agent decides.
 - **Skip if no user-facing surface.** If the work is purely internal (e.g. internal refactor with no user-visible behavior change), write a one-section file: `## No user-facing surface` with a short rationale. Don't manufacture a flow.
 

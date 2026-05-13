@@ -115,7 +115,7 @@ Halt and report to caller on:
 
 ## Credentials precondition
 
-The orchestrator runs `check-credentials.py` before dispatching you. Assume every credential listed in meta-plan.md `## Credentials` is in place at its declared `location` — `ANTHROPIC_API_KEY` in env or `~/.config/<project>/credentials.env`, service tokens in `services/<svc>/.env` or the project's standard env path, etc. Reach for them via `os.environ` / `.env` loading at runtime; **never read the credential files directly to display values, log them, or copy them into other files.** Verify-by-presence is the boundary. If you discover a credential genuinely missing despite the gate, return `{status: paused, reason: missing-credential, name: <NAME>}` rather than improvising.
+The orchestrator runs `check-credentials.py` before dispatching you. Assume every credential listed in meta-plan.md `## Credentials` is in place at its declared `location` — `ANTHROPIC_API_KEY` in env or `~/.config/mar/credentials.env`, project tokens in `.env` at the repo root, etc. Reach for them via `os.environ` / `.env` loading at runtime; **never read the credential files directly to display values, log them, or copy them into other files.** Verify-by-presence is the boundary. If you discover a credential genuinely missing despite the gate, return `{status: paused, reason: missing-credential, name: <NAME>}` rather than improvising.
 
 ## Completion
 

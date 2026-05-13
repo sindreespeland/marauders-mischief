@@ -16,7 +16,7 @@ Read the session's `session.md`. Extract:
 - `status` (planning | in-progress | paused | awaiting-approval)
 - `current_phase`
 - `current_stage`
-- `service`, `size`, `guidance`
+- `size`, `kind`, `guidance`
 
 ## Step 3 — Point to session
 
@@ -28,7 +28,7 @@ Output a concise summary:
 
 ```
 Resumed: <session-id>
-  service: <service> | size: <size> | guidance: <mode>
+  size: <size> | kind: <kind> | guidance: <mode>
   status: <status>
   current phase: <phase-id or "not yet">
   current stage: <stage>
