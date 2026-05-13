@@ -1,8 +1,10 @@
-# mar-workflow — Development Session Framework (v3)
+# mar-workflow — Development Session Framework (v4)
 
 Custom AI-native development workflow for this project. Two-level decomposition (session → phases → stages), contract-shaped plans, fresh-context review + functional tester at Stage 5, 3-way iterate-able gates, plan.md as single source of truth.
 
-**v3 addition**: Stage 2a expands into multi-role meta-research. For L/XL sessions, the kind axis (`greenfield`, `new-feature`, `refactor`, `bug`, `infra-ops`) selects a roster of 2–6 role-research agents that run in parallel before the meta-plan is drafted. A mid-research briefing gate surfaces tensions and open questions to the user; iterate triggers targeted round-2 dispatches; final synthesis feeds meta-plan-agent.
+**v3 addition (carried)**: Stage 2a's research step expands into multi-role meta-research. For L/XL sessions, the kind axis (`greenfield`, `new-feature`, `refactor`, `bug`, `infra-ops`) selects a roster of 2–6 role-research agents that run in parallel before the meta-plan is drafted. A mid-research briefing gate surfaces tensions and open questions; iterate triggers targeted round-2 dispatches; final synthesis feeds the meta-plan flow.
+
+**v4 addition**: Stage 2a's plan step expands into a strategist → author → skeptic flow. The strategist picks a decomposition strategy from a named catalogue (tracer-bullet / risk-first / value-first / user-journey / integration-by-integration / spike-then-build) and surfaces alternatives. The author writes the plan against that strategy. The skeptic adversarially reviews in fresh context with a verdict + categorized comments; up to 2 internal refine rounds before the user-facing meta-plan gate fires. The gate offers 4 options: approve, iterate (in place), revise (back up to meta-research with a note), redirect (full reset with a new direction). `/mar:replan` is deprecated; `/mar:redirect` replaces it.
 
 **Rollout state**: Step 1 is implemented — agent-only execution against the local repo. Step 2 (issue/PR creation, worktree-per-phase, agents posting to PR, hard-block on `gh` failures during the run) remains deferred.
 
@@ -57,7 +59,7 @@ For trivially small edits (typo, config tweak, <30 min), don't open a session �
 For L/XL sessions, the planning pipeline runs **meta-research** before Stage 2a, then the three Stage 2 sub-stages, each with its own gate:
 
 - **Meta-research** (L/XL only, v3). Multi-role research: a roster of agents (selected by the session's `kind`) runs in parallel, skeptic-agent reviews after, orchestrator-agent writes `briefing-N.md`. Mid-research gate fires; user can approve, iterate (round N+1), or reject. On approve, orchestrator writes `synthesis.md`. Gate: 3-way.
-- **2a — Meta-plan** (L/XL only). Decompose into phases, consuming `synthesis.md`. No issues created. Gate: 3-way.
+- **2a — Meta-plan** (L/XL only, v4). Strategist picks a decomposition strategy from the catalogue and writes `meta-plan-strategy.md` with alternatives. Author writes `meta-plan.md` against the strategy. Skeptic reviews in fresh context (verdict + categorized comments). Up to 2 internal refine rounds. User-facing gate offers 4 options (approve / iterate / revise / redirect — no `reject` line item; revise covers backing-up-with-direction, reject is still callable but not advertised here). No issues created.
 - **2b — Issue scaffolding**. Generate proposed issue bodies from meta-plan. Step 1: written to `proposed-issue-bodies.md` for review. Step 2: `gh issue create` per phase, with hard-block on failure. Gate: 3-way.
 - **2c — Phase plan** (per-phase, just-in-time). Phase-plan-agent writes `plan.md`; orchestrator runs `derive-issue-body.py` to regenerate `issue-body.md`. Hard-block if derivation fails. Gate: 3-way.
 
@@ -80,6 +82,10 @@ Gates: `research`, `meta-research` (v3), `meta-plan`, `issue-scaffolding`, `plan
 `issue-scaffolding` is **not directly iterable** — issue bodies are derived views, so adjustments route through the source: phase-1's body comes from its plan (`/mar:iterate plan`), later phases' stub bodies come from the meta-plan (`/mar:iterate meta-plan`). Approve/reject still apply.
 
 `meta-research` iterate has a soft cap: 2 rounds is the design target, 3 with explicit user override. Round 4+ surfaces a hint suggesting reject (fresh path) or approve (lock current framing).
+
+`meta-plan` (v4) is the only gate with **4 advertised options** instead of the standard 3: `approve` / `iterate` / **`revise`** / **`redirect`**. The `reject` command still works and renames artifacts with `.rejected-<ts>`, but it isn't surfaced in the gate's printed menu — the design philosophy is that by the time a user reaches the meta-plan gate they've invested in framing, and abandonment is not a routine outcome. Use `/mar:redirect` to pivot the session and `/mar:stop` to genuinely abandon.
+
+`meta-plan` has an internal skeptic refine loop (cap: 2 rounds before the user gate fires). If round 2 still verdicts `request-changes`, the **`plan-review-wall hit`** safeguard fires regardless of autonomy mode.
 
 `/mar:iterate` is distinct from `/mar:continue` (re-runs a stage as-is) and `/mar:replan` (full reset).
 
@@ -164,7 +170,9 @@ All agents are **Opus 4.7**. Thinking spectrum: `medium / high / xhigh / max`. N
 | **ops-research-agent** | high | meta-research role: deploy / observability / on-call footprint (v3) |
 | **skeptic-research-agent** | high | meta-research role: 3 failure modes + top assumptions; runs after the parallel wave (v3) |
 | **meta-research-orchestrator-agent** | **xhigh** | reads role outputs → writes `briefing-N.md` / `synthesis.md` (v3) |
-| meta-plan-agent | max | decompose phases (Stage 2a) — now consumes `synthesis.md` |
+| **meta-plan-strategist-agent** | high | picks a decomposition strategy from the catalogue, writes `meta-plan-strategy.md` with alternatives (v4) |
+| **meta-plan-author-agent** | max | writes `meta-plan.md` against the chosen strategy (renamed from `meta-plan-agent`); supports `draft` / `refine` / `iterate` modes (v4) |
+| **meta-plan-skeptic-agent** | xhigh | adversarial fresh-context review of the meta-plan; verdict + `[blocker]`/`[must-fix]`/`[nit]` comments (v4) |
 | phase-plan-agent | xhigh | plan.md (Stage 2c) |
 | execute-agent | xhigh | implement the plan |
 | test-agent | medium | run declared Test matrix |
@@ -261,8 +269,12 @@ sessions/
       round-2/                  # only if iterated; only re-run roles
         <role>.md
       briefing-2.md             # only if round 2 ran
-      synthesis.md              # final, feeds meta-plan-agent
-    meta-plan.md                # L/XL only
+      synthesis.md              # final, feeds the Stage 2a strategist
+    meta-plan.md                # L/XL only — canonical plan (v4 schema)
+    meta-plan-strategy.md       # L/XL only, v4 — strategist's pick + alternatives
+    meta-plan-review.md         # L/XL only, v4 — skeptic's round-1 verdict + comments
+    meta-plan-review-2.md       # L/XL only, v4 — only if refine round 2 ran
+    meta-plan-revisions.md      # L/XL only, v4 — author's responses to skeptic comments
     proposed-issue-bodies.md    # L/XL only, after Stage 2b
     phases/<phase-id>/
       research.md
@@ -361,10 +373,13 @@ After plan regeneration: `derive-issue-body.py` runs automatically. **Hard-block
 - `/mar:ship` — build loop + Stage 5. Pauses at integrate gate.
 - `/mar:integrate` — produce INTEGRATION.md. Pauses at integrate gate.
 
-### Gate actions (3-way)
+### Gate actions
 - `/mar:approve <gate>` — advance. Valid gates: `research`, `meta-research`, `meta-plan`, `issue-scaffolding`, `plan`, `integrate`.
 - `/mar:iterate <gate> "<direction>"` — refine without losing position. Valid gates: `research`, `meta-research`, `meta-plan`, `plan`, `integrate` (issue-scaffolding is not iterable).
-- `/mar:reject <gate>` — discard and revert.
+- `/mar:revise meta-plan "<note>"` (v4) — back up from the meta-plan gate to meta-research with a note. Triggers a targeted round N+1 of role-research. Valid at the meta-plan gate only.
+- `/mar:redirect "<new direction>"` (v4) — pivot the session: discard plan + research, prepend the new direction to `session.md`'s `## Why`, restart from meta-research round 1. Preserves session id, kind, roles, size, guidance, autonomy, service, and `.brain/` references. Valid at meta-research and meta-plan gates only (would orphan issues after Stage 2b).
+- `/mar:reject <gate>` — discard the gate's artifact and revert to the prior stage. Still works at meta-plan but is not shown in the v4 gate menu (use `/mar:redirect` for pivots, `/mar:stop` to genuinely abandon).
+- `/mar:replan` (deprecated v0.3, removed v0.4) — prints a migration hint pointing at `/mar:redirect`. No destructive action.
 
 ### Adjustments
 - `/mar:continue <stage> "<note>"` — re-run a stage with an extra note (no gate change).

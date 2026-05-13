@@ -132,11 +132,23 @@ Controls which gates pause for human input across the whole loop. See `ops/workf
 
 Prompt the user with plain text (NOT AskUserQuestion):
 
-> One paragraph: what is this session about? What are you trying to achieve, what constraints matter, what has already been tried? This feeds the research agent and is the **only** human input `autonomous` sessions get, so say enough for the agent to work without you.
+> One paragraph (3–5 sentences). The research agents work from this — say
+> enough so they don't have to guess, but stop before you start designing.
+>
+> Cover:
+>   • Outcome — what does success look like for the user?
+>   • Drivers — what's pushing this now (deadline, complaint, opportunity)?
+>   • Constraint or non-goal — one thing this work must (not) do.
+>
+> Skip anything that's already in .brain/CONTEXT.md. Skip implementation
+> ideas — the agents will surface those.
+>
+> This is your only direct input in autonomous mode. In other modes you
+> can /mar:redirect with a sharpened version if the first pass goes sideways.
 
 Requirements:
-- Non-empty. If empty or `skip`, re-prompt: "Required. A goal slug is not enough context for research-agent — add at least 2–3 sentences."
-- No upper bound — multi-paragraph fine.
+- Non-empty. If empty or `skip`, re-prompt: "Required. A goal slug is not enough context for the research agents — add 3–5 sentences covering outcome, drivers, and one constraint."
+- No upper bound — but if the user goes past ~12 sentences, gently nudge: "This is more than the research agents need. Consider trimming — anything design-shaped will land in the meta-plan stage."
 
 Store the reply verbatim for use in Step 4 (substituted as `{{DESCRIPTION}}`).
 

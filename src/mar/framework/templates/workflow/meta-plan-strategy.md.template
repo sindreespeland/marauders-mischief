@@ -1,0 +1,30 @@
+---
+session: {{SESSION_ID}}
+stage: meta-plan-strategy
+generated: {{GENERATED}}
+synthesis_read: {{SYNTHESIS_PATH}}
+---
+
+# Decomposition strategy
+
+## Chosen: <one of: tracer-bullet | risk-first | value-first | user-journey | integration-by-integration | spike-then-build>
+
+**Rationale** (grounded in synthesis): <2–4 sentences citing specific synthesis sections>
+
+**Watch out for**:
+- <one thing the author should keep in mind given this strategy>
+- <another, if any>
+
+## Alternatives considered
+
+### <strategy name>
+**Phase 1 would be**: <one paragraph on what the first phase looks like under this strategy>
+**Tradeoff**: <what it accepts to gain what>
+**Why not chosen**: <one line>
+
+### <strategy name>
+**Phase 1 would be**: <one paragraph>
+**Tradeoff**: <what it accepts to gain what>
+**Why not chosen**: <one line>
+
+(2–3 alternatives total, including the chosen one. Reject the catalogue entries that obviously don't fit instead of listing all six.)

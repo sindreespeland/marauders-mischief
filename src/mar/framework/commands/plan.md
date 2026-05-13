@@ -169,13 +169,66 @@ Print breadcrumb:
 [session: <id> | size: <size> | autonomy: <mode> | stage: → <2a|2b|2c>]
 ```
 
-### Stage 2a — Meta-plan
+### Stage 2a — Meta-plan (v4: strategist → author → skeptic)
 
-Dispatch `meta-plan-agent`:
-- inputs: session_id, goal, size, guidance, **synthesis_path** = `sessions/active/<id>/meta-research/synthesis.md`
+Stage 2a has an internal state machine — strategist proposes a decomposition strategy, author writes the plan, skeptic reviews, author refines if needed (capped at 2 skeptic rounds), then the meta-plan gate fires to the user. Determine where you are by artifacts on disk:
+
+| meta-plan files | Action |
+|---|---|
+| `synthesis.md` exists, `meta-plan-strategy.md` missing | Run **strategist** (Step 6.2a.1) |
+| `meta-plan-strategy.md` exists, `meta-plan.md` missing | Run **author** in `draft` mode (Step 6.2a.2) |
+| `meta-plan.md` exists, `meta-plan-review.md` missing | Run **skeptic** round 1 (Step 6.2a.3) |
+| `meta-plan-review.md` verdict `approve` | Fire meta-plan gate (Step 7) |
+| `meta-plan-review.md` verdict `request-changes`, `meta-plan-revisions.md` missing or pre-round-1 | Run **author** in `refine` mode (Step 6.2a.4) |
+| `meta-plan-revisions.md` updated, `meta-plan-review-2.md` missing | Run **skeptic** round 2 |
+| `meta-plan-review-2.md` verdict `approve` | Fire meta-plan gate (Step 7) |
+| `meta-plan-review-2.md` verdict `request-changes` | **Safeguard fires: `plan-review-wall hit`** — halt and surface to user, regardless of autonomy mode |
+
+**No issues are opened in 2a.** That's 2b's job. Stage 2a produces `meta-plan.md` with phase IDs as local labels (`phase-1`, `phase-2`, ...), plus the sidecar files (`meta-plan-strategy.md`, `meta-plan-review.md`, optionally `meta-plan-revisions.md` and `meta-plan-review-2.md`).
+
+#### Step 6.2a.1 — Strategist
+
+Dispatch `meta-plan-strategist-agent` via Task:
+- inputs: `session_id`, `goal`, `kind` (from session.md), `size`, `synthesis_path` = `sessions/active/<id>/meta-research/synthesis.md`
+- output: `sessions/active/<id>/meta-plan-strategy.md`
+
+Verify the file exists and contains a strategy name from the catalogue (`tracer-bullet` | `risk-first` | `value-first` | `user-journey` | `integration-by-integration` | `spike-then-build`). On parse failure, halt.
+
+Continue immediately to Step 6.2a.2 (no user gate between strategy and draft — the user can iterate the whole plan if the strategy is wrong).
+
+#### Step 6.2a.2 — Author (draft mode)
+
+Dispatch `meta-plan-author-agent` via Task:
+- inputs: `session_id`, `goal`, `size`, `guidance`, `synthesis_path`, `strategy_path` = `meta-plan-strategy.md`, `mode: draft`
 - output: `sessions/active/<id>/meta-plan.md`
 
-**No issues are opened in 2a.** That's 2b's job. Just produces meta-plan.md with phase IDs as local labels (`phase-1`, `phase-2`, ...).
+Verify the file exists with all v4 sections populated (Acceptance demo, Decomposition strategy, Alternatives considered, plus the v3 sections). Continue to Step 6.2a.3.
+
+#### Step 6.2a.3 — Skeptic (round 1)
+
+Dispatch `meta-plan-skeptic-agent` via Task:
+- inputs: `session_id`, `plan_path` = `meta-plan.md`, `synthesis_path`, `strategy_path`, `round: 1`
+- output: `sessions/active/<id>/meta-plan-review.md`
+
+Read the verdict from the file's frontmatter:
+- `verdict: approve` → continue to Step 7 (fire meta-plan gate).
+- `verdict: request-changes` → continue to Step 6.2a.4.
+
+#### Step 6.2a.4 — Author (refine mode)
+
+Dispatch `meta-plan-author-agent` via Task:
+- inputs: `session_id`, `goal`, `size`, `guidance`, `synthesis_path`, `strategy_path`, `mode: refine`, `review_path` = `meta-plan-review.md`
+- effect: patches `meta-plan.md` in place; appends to `meta-plan-revisions.md`.
+
+Verify `meta-plan-revisions.md` exists with one entry per round-1 comment. Then dispatch skeptic round 2:
+- `meta-plan-skeptic-agent` with `round: 2`, `prior_review_path` = `meta-plan-review.md`, `revisions_path` = `meta-plan-revisions.md`.
+- output: `sessions/active/<id>/meta-plan-review-2.md`.
+
+Read the round-2 verdict:
+- `verdict: approve` → continue to Step 7.
+- `verdict: request-changes` → fire the `plan-review-wall hit` safeguard. Halt regardless of autonomy mode. Surface to the user: "Skeptic round 2 still request-changes. Round cap (2) hit. Options: /mar:approve meta-plan (force-pass), /mar:iterate meta-plan \"<note>\" (your turn to direct), /mar:revise meta-plan \"<note>\" (back up to meta-research), /mar:redirect \"<new direction>\" (full reset)."
+
+The refine loop is internal; user-initiated `/mar:iterate meta-plan` resets the round counter (see iterate.md).
 
 ### Stage 2b — Issue scaffolding
 
@@ -235,9 +288,21 @@ Approve, iterate, or reject:
 ```
 
 Stage-specific summary lines:
-- 2a: `Phase count: <N>` | `Risks: <count>` | `Open [QUESTION]s: <K>`
+- 2a: `Strategy: <name>` | `Alternatives: <a>, <b>` | `Phases: <N>` | `Skeptic verdict: <pass | revisions-applied (round <N>)>` | `Open [QUESTION]s: <K>`
 - 2b: `Phases scaffolded: <N>` | `Issues will be created in <owner/repo> on /mar:approve issue-scaffolding`
 - 2c: `Scope: <N files>` | `DoD items: <count>` | `[QUESTION]s: <K>` | `Test matrix rows: <count>`
+
+For 2a specifically, replace the standard "approve / iterate / reject" options block with the **4-option meta-plan gate menu**:
+
+```
+What now?
+  /mar:approve meta-plan                  → advance to issue scaffolding (Stage 2b)
+  /mar:iterate meta-plan "<note>"         → tweak the plan in place (resets skeptic counter)
+  /mar:revise meta-plan "<note>"          → back up: re-research with note, then re-plan
+  /mar:redirect "<new direction>"         → reset: discard plan + research, restart with new direction
+```
+
+(For 2b and 2c, the standard `approve / iterate / reject` options apply.)
 
 Update `session.md`: `current_stage: <2a|2b|2c>`, `status: awaiting-approval`, `last_activity: now`. Stop.
 
