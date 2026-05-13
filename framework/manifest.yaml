@@ -1,0 +1,243 @@
+# Marauder's Mischief framework manifest.
+#
+# Declares every file shipped by `mar init`. Each entry:
+#   source:   path within framework/
+#   target:   path in the consumer repo (relative to repo root)
+#   class:    framework | scaffolded | merged
+#   renderer: copy | jinja  (default: copy)
+#   merge:    strategy name (required when class=merged)
+#
+# See docs/file-classes.md for what each class means.
+
+manifest_version: 1
+
+files:
+  # ============================================================
+  # Framework: subagents (Claude Code)
+  # ============================================================
+  - source: agents/research-agent.md
+    target: .claude/agents/research-agent.md
+    class: framework
+
+  - source: agents/meta-plan-agent.md
+    target: .claude/agents/meta-plan-agent.md
+    class: framework
+
+  - source: agents/phase-plan-agent.md
+    target: .claude/agents/phase-plan-agent.md
+    class: framework
+
+  - source: agents/execute-agent.md
+    target: .claude/agents/execute-agent.md
+    class: framework
+
+  - source: agents/test-agent.md
+    target: .claude/agents/test-agent.md
+    class: framework
+
+  - source: agents/refine-agent.md
+    target: .claude/agents/refine-agent.md
+    class: framework
+
+  - source: agents/simplify-agent.md
+    target: .claude/agents/simplify-agent.md
+    class: framework
+
+  - source: agents/verify-agent.md
+    target: .claude/agents/verify-agent.md
+    class: framework
+
+  - source: agents/review-agent.md
+    target: .claude/agents/review-agent.md
+    class: framework
+
+  - source: agents/tester-agent.md
+    target: .claude/agents/tester-agent.md
+    class: framework
+
+  - source: agents/integrate-agent.md
+    target: .claude/agents/integrate-agent.md
+    class: framework
+
+  - source: agents/retrospect-agent.md
+    target: .claude/agents/retrospect-agent.md
+    class: framework
+
+  # ============================================================
+  # Framework: slash commands (/mar:*)
+  # ============================================================
+  - source: commands/session-start.md
+    target: .claude/commands/mar/session-start.md
+    class: framework
+
+  - source: commands/session-resume.md
+    target: .claude/commands/mar/session-resume.md
+    class: framework
+
+  - source: commands/session-list.md
+    target: .claude/commands/mar/session-list.md
+    class: framework
+
+  - source: commands/session-archive.md
+    target: .claude/commands/mar/session-archive.md
+    class: framework
+
+  - source: commands/status.md
+    target: .claude/commands/mar/status.md
+    class: framework
+
+  - source: commands/plan.md
+    target: .claude/commands/mar/plan.md
+    class: framework
+
+  - source: commands/replan.md
+    target: .claude/commands/mar/replan.md
+    class: framework
+
+  - source: commands/ship.md
+    target: .claude/commands/mar/ship.md
+    class: framework
+
+  - source: commands/integrate.md
+    target: .claude/commands/mar/integrate.md
+    class: framework
+
+  - source: commands/approve.md
+    target: .claude/commands/mar/approve.md
+    class: framework
+
+  - source: commands/reject.md
+    target: .claude/commands/mar/reject.md
+    class: framework
+
+  - source: commands/iterate.md
+    target: .claude/commands/mar/iterate.md
+    class: framework
+
+  - source: commands/continue.md
+    target: .claude/commands/mar/continue.md
+    class: framework
+
+  - source: commands/stop.md
+    target: .claude/commands/mar/stop.md
+    class: framework
+
+  - source: commands/retrospect.md
+    target: .claude/commands/mar/retrospect.md
+    class: framework
+
+  - source: commands/idea-new.md
+    target: .claude/commands/mar/idea-new.md
+    class: framework
+
+  - source: commands/idea-promote.md
+    target: .claude/commands/mar/idea-promote.md
+    class: framework
+
+  - source: commands/idea-status.md
+    target: .claude/commands/mar/idea-status.md
+    class: framework
+
+  - source: commands/review-proposals.md
+    target: .claude/commands/mar/review-proposals.md
+    class: framework
+
+  # ============================================================
+  # Framework: memory pipeline
+  # ============================================================
+  - source: scripts/memory/flush.py
+    target: ops/memory/scripts/flush.py
+    class: framework
+
+  - source: scripts/memory/compile.py
+    target: ops/memory/scripts/compile.py
+    class: framework
+
+  - source: scripts/memory/query.py
+    target: ops/memory/scripts/query.py
+    class: framework
+
+  - source: scripts/memory/lint.py
+    target: ops/memory/scripts/lint.py
+    class: framework
+
+  - source: schemas/memory-schema.md
+    target: ops/memory/SCHEMA.md
+    class: framework
+
+  # ============================================================
+  # Framework: workflow scope hook + templates
+  # ============================================================
+  - source: scripts/workflow/scope-hook.py
+    target: ops/workflow/scripts/scope-hook.py
+    class: framework
+
+  - source: templates/workflow/session.md.j2
+    target: ops/workflow/templates/session.md.j2
+    class: framework
+
+  - source: templates/workflow/phase.md.j2
+    target: ops/workflow/templates/phase.md.j2
+    class: framework
+
+  - source: templates/workflow/plan.md.j2
+    target: ops/workflow/templates/plan.md.j2
+    class: framework
+
+  # ============================================================
+  # Framework: ideas machinery
+  # ============================================================
+  - source: schemas/ideas-readme.md
+    target: ops/ideas/README.md
+    class: framework
+
+  - source: schemas/ideas-research-readme.md
+    target: research/ideas/README.md
+    class: framework
+
+  # ============================================================
+  # Scaffolded: .brain/ skeletons (the core 5)
+  # ============================================================
+  - source: brain/CONTEXT.md
+    target: .brain/CONTEXT.md
+    class: scaffolded
+
+  - source: brain/STATE.md
+    target: .brain/STATE.md
+    class: scaffolded
+
+  - source: brain/STACK.md
+    target: .brain/STACK.md
+    class: scaffolded
+
+  - source: brain/DECISIONS.md
+    target: .brain/DECISIONS.md
+    class: scaffolded
+
+  - source: brain/RISKS.md
+    target: .brain/RISKS.md
+    class: scaffolded
+
+  # ============================================================
+  # Scaffolded: project CLAUDE.md (Jinja-rendered with project metadata)
+  # ============================================================
+  - source: CLAUDE.md.j2
+    target: CLAUDE.md
+    class: scaffolded
+    renderer: jinja
+
+  # ============================================================
+  # Merged: .claude/settings.json (mar owns its hook entries)
+  # ============================================================
+  - source: settings/claude-settings.json
+    target: .claude/settings.json
+    class: merged
+    merge: claude_settings
+
+  # ============================================================
+  # Merged: .gitignore (mar appends known entries)
+  # ============================================================
+  - source: settings/gitignore-additions.txt
+    target: .gitignore
+    class: merged
+    merge: gitignore_append
