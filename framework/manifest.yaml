@@ -15,229 +15,112 @@ files:
   # ============================================================
   # Framework: subagents (Claude Code)
   # ============================================================
-  - source: agents/research-agent.md
-    target: .claude/agents/research-agent.md
-    class: framework
-
-  - source: agents/meta-plan-agent.md
-    target: .claude/agents/meta-plan-agent.md
-    class: framework
-
-  - source: agents/phase-plan-agent.md
-    target: .claude/agents/phase-plan-agent.md
-    class: framework
-
-  - source: agents/execute-agent.md
-    target: .claude/agents/execute-agent.md
-    class: framework
-
-  - source: agents/test-agent.md
-    target: .claude/agents/test-agent.md
-    class: framework
-
-  - source: agents/refine-agent.md
-    target: .claude/agents/refine-agent.md
-    class: framework
-
-  - source: agents/simplify-agent.md
-    target: .claude/agents/simplify-agent.md
-    class: framework
-
-  - source: agents/verify-agent.md
-    target: .claude/agents/verify-agent.md
-    class: framework
-
-  - source: agents/review-agent.md
-    target: .claude/agents/review-agent.md
-    class: framework
-
-  - source: agents/tester-agent.md
-    target: .claude/agents/tester-agent.md
-    class: framework
-
-  - source: agents/integrate-agent.md
-    target: .claude/agents/integrate-agent.md
-    class: framework
-
-  - source: agents/retrospect-agent.md
-    target: .claude/agents/retrospect-agent.md
-    class: framework
+  - { source: agents/research-agent.md,     target: .claude/agents/research-agent.md,     class: framework }
+  - { source: agents/meta-plan-agent.md,    target: .claude/agents/meta-plan-agent.md,    class: framework }
+  - { source: agents/phase-plan-agent.md,   target: .claude/agents/phase-plan-agent.md,   class: framework }
+  - { source: agents/execute-agent.md,      target: .claude/agents/execute-agent.md,      class: framework }
+  - { source: agents/test-agent.md,         target: .claude/agents/test-agent.md,         class: framework }
+  - { source: agents/refine-agent.md,       target: .claude/agents/refine-agent.md,       class: framework }
+  - { source: agents/simplify-agent.md,     target: .claude/agents/simplify-agent.md,     class: framework }
+  - { source: agents/verify-agent.md,       target: .claude/agents/verify-agent.md,       class: framework }
+  - { source: agents/review-agent.md,       target: .claude/agents/review-agent.md,       class: framework }
+  - { source: agents/tester-agent.md,       target: .claude/agents/tester-agent.md,       class: framework }
+  - { source: agents/integrate-agent.md,    target: .claude/agents/integrate-agent.md,    class: framework }
+  - { source: agents/retrospect-agent.md,   target: .claude/agents/retrospect-agent.md,   class: framework }
 
   # ============================================================
   # Framework: slash commands (/mar:*)
   # ============================================================
-  - source: commands/session-start.md
-    target: .claude/commands/mar/session-start.md
-    class: framework
-
-  - source: commands/session-resume.md
-    target: .claude/commands/mar/session-resume.md
-    class: framework
-
-  - source: commands/session-list.md
-    target: .claude/commands/mar/session-list.md
-    class: framework
-
-  - source: commands/session-archive.md
-    target: .claude/commands/mar/session-archive.md
-    class: framework
-
-  - source: commands/status.md
-    target: .claude/commands/mar/status.md
-    class: framework
-
-  - source: commands/plan.md
-    target: .claude/commands/mar/plan.md
-    class: framework
-
-  - source: commands/replan.md
-    target: .claude/commands/mar/replan.md
-    class: framework
-
-  - source: commands/ship.md
-    target: .claude/commands/mar/ship.md
-    class: framework
-
-  - source: commands/integrate.md
-    target: .claude/commands/mar/integrate.md
-    class: framework
-
-  - source: commands/approve.md
-    target: .claude/commands/mar/approve.md
-    class: framework
-
-  - source: commands/reject.md
-    target: .claude/commands/mar/reject.md
-    class: framework
-
-  - source: commands/iterate.md
-    target: .claude/commands/mar/iterate.md
-    class: framework
-
-  - source: commands/continue.md
-    target: .claude/commands/mar/continue.md
-    class: framework
-
-  - source: commands/stop.md
-    target: .claude/commands/mar/stop.md
-    class: framework
-
-  - source: commands/retrospect.md
-    target: .claude/commands/mar/retrospect.md
-    class: framework
-
-  - source: commands/idea-new.md
-    target: .claude/commands/mar/idea-new.md
-    class: framework
-
-  - source: commands/idea-promote.md
-    target: .claude/commands/mar/idea-promote.md
-    class: framework
-
-  - source: commands/idea-status.md
-    target: .claude/commands/mar/idea-status.md
-    class: framework
-
-  - source: commands/review-proposals.md
-    target: .claude/commands/mar/review-proposals.md
-    class: framework
+  - { source: commands/session-start.md,    target: .claude/commands/mar/session-start.md,    class: framework }
+  - { source: commands/session-resume.md,   target: .claude/commands/mar/session-resume.md,   class: framework }
+  - { source: commands/session-list.md,     target: .claude/commands/mar/session-list.md,     class: framework }
+  - { source: commands/session-archive.md,  target: .claude/commands/mar/session-archive.md,  class: framework }
+  - { source: commands/status.md,           target: .claude/commands/mar/status.md,           class: framework }
+  - { source: commands/plan.md,             target: .claude/commands/mar/plan.md,             class: framework }
+  - { source: commands/replan.md,           target: .claude/commands/mar/replan.md,           class: framework }
+  - { source: commands/ship.md,             target: .claude/commands/mar/ship.md,             class: framework }
+  - { source: commands/integrate.md,        target: .claude/commands/mar/integrate.md,        class: framework }
+  - { source: commands/approve.md,          target: .claude/commands/mar/approve.md,          class: framework }
+  - { source: commands/reject.md,           target: .claude/commands/mar/reject.md,           class: framework }
+  - { source: commands/iterate.md,          target: .claude/commands/mar/iterate.md,          class: framework }
+  - { source: commands/continue.md,         target: .claude/commands/mar/continue.md,         class: framework }
+  - { source: commands/stop.md,             target: .claude/commands/mar/stop.md,             class: framework }
+  - { source: commands/retrospect.md,       target: .claude/commands/mar/retrospect.md,       class: framework }
+  - { source: commands/idea-new.md,         target: .claude/commands/mar/idea-new.md,         class: framework }
+  - { source: commands/idea-promote.md,     target: .claude/commands/mar/idea-promote.md,     class: framework }
+  - { source: commands/idea-status.md,      target: .claude/commands/mar/idea-status.md,      class: framework }
+  - { source: commands/review-proposals.md, target: .claude/commands/mar/review-proposals.md, class: framework }
 
   # ============================================================
-  # Framework: memory pipeline
+  # Framework: memory pipeline (separate uv-managed project)
   # ============================================================
-  - source: scripts/memory/flush.py
-    target: ops/memory/scripts/flush.py
-    class: framework
-
-  - source: scripts/memory/compile.py
-    target: ops/memory/scripts/compile.py
-    class: framework
-
-  - source: scripts/memory/query.py
-    target: ops/memory/scripts/query.py
-    class: framework
-
-  - source: scripts/memory/lint.py
-    target: ops/memory/scripts/lint.py
-    class: framework
-
-  - source: schemas/memory-schema.md
-    target: ops/memory/SCHEMA.md
-    class: framework
+  - { source: scripts/memory/flush.py,     target: ops/memory/scripts/flush.py,     class: framework }
+  - { source: scripts/memory/compile.py,   target: ops/memory/scripts/compile.py,   class: framework }
+  - { source: scripts/memory/query.py,     target: ops/memory/scripts/query.py,     class: framework }
+  - { source: scripts/memory/lint.py,      target: ops/memory/scripts/lint.py,      class: framework }
+  - { source: scripts/memory/config.py,    target: ops/memory/scripts/config.py,    class: framework }
+  - { source: scripts/memory/utils.py,     target: ops/memory/scripts/utils.py,     class: framework }
+  - { source: scripts/memory/__init__.py,  target: ops/memory/scripts/__init__.py,  class: framework }
+  - { source: scripts/memory/pyproject.toml, target: ops/memory/pyproject.toml,     class: framework }
+  - { source: scripts/memory/uv.lock,      target: ops/memory/uv.lock,              class: framework }
+  - { source: schemas/memory-schema.md,    target: ops/memory/SCHEMA.md,            class: framework }
 
   # ============================================================
-  # Framework: workflow scope hook + templates
+  # Framework: memory hooks
   # ============================================================
-  - source: scripts/workflow/scope-hook.py
-    target: ops/workflow/scripts/scope-hook.py
-    class: framework
-
-  - source: templates/workflow/session.md.j2
-    target: ops/workflow/templates/session.md.j2
-    class: framework
-
-  - source: templates/workflow/phase.md.j2
-    target: ops/workflow/templates/phase.md.j2
-    class: framework
-
-  - source: templates/workflow/plan.md.j2
-    target: ops/workflow/templates/plan.md.j2
-    class: framework
+  - { source: hooks/memory/session-start.py, target: ops/memory/hooks/session-start.py, class: framework }
+  - { source: hooks/memory/session-end.py,   target: ops/memory/hooks/session-end.py,   class: framework }
+  - { source: hooks/memory/pre-compact.py,   target: ops/memory/hooks/pre-compact.py,   class: framework }
 
   # ============================================================
-  # Framework: ideas machinery
+  # Framework: workflow scripts + templates + spec
   # ============================================================
-  - source: schemas/ideas-readme.md
-    target: ops/ideas/README.md
-    class: framework
+  - { source: scripts/workflow/check-credentials.py,   target: ops/workflow/scripts/check-credentials.py,   class: framework }
+  - { source: scripts/workflow/check-scope.py,         target: ops/workflow/scripts/check-scope.py,         class: framework }
+  - { source: scripts/workflow/derive-issue-body.py,   target: ops/workflow/scripts/derive-issue-body.py,   class: framework }
+  - { source: scripts/workflow/create-phase-issues.sh, target: ops/workflow/scripts/create-phase-issues.sh, class: framework }
+  - { source: scripts/workflow/current-session.sh,     target: ops/workflow/scripts/current-session.sh,     class: framework }
+  - { source: scripts/workflow/set-session.sh,         target: ops/workflow/scripts/set-session.sh,         class: framework }
 
-  - source: schemas/ideas-research-readme.md
-    target: research/ideas/README.md
-    class: framework
+  - { source: templates/workflow/session.md.template,          target: ops/workflow/templates/session.md.template,          class: framework }
+  - { source: templates/workflow/meta-plan.md.template,        target: ops/workflow/templates/meta-plan.md.template,        class: framework }
+  - { source: templates/workflow/plan.md.template,             target: ops/workflow/templates/plan.md.template,             class: framework }
+  - { source: templates/workflow/issue-body.md.template,       target: ops/workflow/templates/issue-body.md.template,       class: framework }
+  - { source: templates/workflow/review-comments.md.template,  target: ops/workflow/templates/review-comments.md.template,  class: framework }
+  - { source: templates/workflow/tester-report.md.template,    target: ops/workflow/templates/tester-report.md.template,    class: framework }
+  - { source: templates/workflow/deviations.md.template,       target: ops/workflow/templates/deviations.md.template,       class: framework }
+  - { source: templates/workflow/verification.md.template,     target: ops/workflow/templates/verification.md.template,     class: framework }
+  - { source: templates/workflow/phase-summary.md.template,    target: ops/workflow/templates/phase-summary.md.template,    class: framework }
+  - { source: templates/workflow/integration.md.template,      target: ops/workflow/templates/integration.md.template,      class: framework }
+
+  - { source: schemas/workflow-spec.md, target: ops/workflow/README.md, class: framework }
 
   # ============================================================
-  # Scaffolded: .brain/ skeletons (the core 5)
+  # Framework: idea machinery
   # ============================================================
-  - source: brain/CONTEXT.md
-    target: .brain/CONTEXT.md
-    class: scaffolded
+  - { source: schemas/ideas-readme.md,          target: ops/ideas/README.md,      class: framework }
+  - { source: schemas/ideas-research-readme.md, target: research/ideas/README.md, class: framework }
 
-  - source: brain/STATE.md
-    target: .brain/STATE.md
-    class: scaffolded
-
-  - source: brain/STACK.md
-    target: .brain/STACK.md
-    class: scaffolded
-
-  - source: brain/DECISIONS.md
-    target: .brain/DECISIONS.md
-    class: scaffolded
-
-  - source: brain/RISKS.md
-    target: .brain/RISKS.md
-    class: scaffolded
+  # ============================================================
+  # Scaffolded: .brain/ skeletons (the core 5; user-owned after init)
+  # ============================================================
+  - { source: brain/CONTEXT.md,   target: .brain/CONTEXT.md,   class: scaffolded }
+  - { source: brain/STATE.md,     target: .brain/STATE.md,     class: scaffolded }
+  - { source: brain/STACK.md,     target: .brain/STACK.md,     class: scaffolded }
+  - { source: brain/DECISIONS.md, target: .brain/DECISIONS.md, class: scaffolded }
+  - { source: brain/RISKS.md,     target: .brain/RISKS.md,     class: scaffolded }
 
   # ============================================================
   # Scaffolded: project CLAUDE.md (Jinja-rendered with project metadata)
   # ============================================================
-  - source: CLAUDE.md.j2
-    target: CLAUDE.md
-    class: scaffolded
-    renderer: jinja
+  - { source: CLAUDE.md.j2, target: CLAUDE.md, class: scaffolded, renderer: jinja }
 
   # ============================================================
   # Merged: .claude/settings.json (mar owns its hook entries)
   # ============================================================
-  - source: settings/claude-settings.json
-    target: .claude/settings.json
-    class: merged
-    merge: claude_settings
+  - { source: settings/claude-settings.json, target: .claude/settings.json, class: merged, merge: claude_settings }
 
   # ============================================================
-  # Merged: .gitignore (mar appends known entries)
+  # Merged: .gitignore (mar appends known entries inside a managed block)
   # ============================================================
-  - source: settings/gitignore-additions.txt
-    target: .gitignore
-    class: merged
-    merge: gitignore_append
+  - { source: settings/gitignore-additions.txt, target: .gitignore, class: merged, merge: gitignore_append }

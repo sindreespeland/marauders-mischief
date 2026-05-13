@@ -1,0 +1,34 @@
+{
+  "$schema": "https://raw.githubusercontent.com/anthropics/claude-code/main/schemas/settings.json",
+  "hooks": {
+    "SessionStart": [
+      {
+        "_mar": "v0.1.0",
+        "type": "command",
+        "command": "uv run --project ops/memory python ops/memory/hooks/session-start.py"
+      }
+    ],
+    "PreCompact": [
+      {
+        "_mar": "v0.1.0",
+        "type": "command",
+        "command": "uv run --project ops/memory python ops/memory/hooks/pre-compact.py"
+      }
+    ],
+    "Stop": [
+      {
+        "_mar": "v0.1.0",
+        "type": "command",
+        "command": "uv run --project ops/memory python ops/memory/hooks/session-end.py"
+      }
+    ],
+    "PreToolUse": [
+      {
+        "_mar": "v0.1.0",
+        "matcher": "Edit|Write|MultiEdit|NotebookEdit",
+        "type": "command",
+        "command": "python3 ops/workflow/scripts/check-scope.py"
+      }
+    ]
+  }
+}

@@ -1,0 +1,75 @@
+# {{ project_name }}
+
+<!--
+This CLAUDE.md was scaffolded by `mar init`. Edit freely — mar won't
+touch this file on `mar update`. Task #7 will refine this template.
+-->
+
+## Context loading
+
+Always read first:
+- `.brain/CONTEXT.md` — what we're building, who for, current phase
+- `.brain/STATE.md` — active workstreams, blockers, milestones
+
+Then load based on task type:
+
+| Task type | Also read |
+|-----------|-----------|
+| Coding / architecture | `.brain/STACK.md` |
+| Decisions / planning | `.brain/DECISIONS.md`, `.brain/RISKS.md` |
+
+## Writeback Protocol
+
+When work produces knowledge worth preserving, write it back to `.brain/`:
+
+| Discovery | Target file | Format |
+|-----------|-------------|--------|
+| Decision made | `DECISIONS.md` | Append: date, `[tag]`, decision, rationale, alternatives, status |
+| Status change | `STATE.md` | Update in place — current state, not history |
+| New risk | `RISKS.md` | Append: risk, likelihood, impact, mitigation |
+| Technical decision | `STACK.md` | Append to decisions section |
+| Phase transition | `CONTEXT.md` | Update "Current Phase" section (rarely) |
+
+Rules:
+- Always include a date and brief rationale.
+- Read the target file before writing to avoid duplication.
+- `.brain/` files are distilled and concise — don't dump raw notes here.
+
+## Repo map
+
+```
+.brain/              Curated context. Distilled, concise, current.
+.claude/             Claude Code config (agents, commands, settings).
+ops/memory/          Knowledge capture pipeline.
+ops/workflow/        Development-session framework.
+ops/ideas/           Idea lifecycle machinery.
+research/            Raw research. Long-form, unstructured.
+sessions/            Active and archived development sessions.
+```
+
+## Commit Convention
+
+After every meaningful change, stage and commit:
+
+```
+<type>(<scope>): <short description>
+```
+
+Types: `feat`, `fix`, `chore`, `docs`, `refactor`, `test`, `ops`.
+
+## Development sessions
+
+For non-trivial work, use `/mar:session-start`. The framework provides
+size-adaptive sessions (XS/S/M/L/XL), multi-agent quality gates, and
+persistent context.
+
+Full spec: `ops/workflow/README.md` (or `framework/schemas/workflow-spec.md`
+within the mar package).
+
+## Guardrails
+
+<!-- Project-specific guardrails. Examples:
+- Domain terminology must use correct terms — see `.brain/GLOSSARY.md`.
+- Never fabricate regulatory references.
+- Personal contact details in `.brain/PEOPLE.md` are never committed.
+-->

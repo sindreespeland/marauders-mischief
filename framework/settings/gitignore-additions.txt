@@ -1,0 +1,24 @@
+# Marauder's Mischief — runtime artifacts and ephemera
+# This block is mar-managed. Don't edit between the sentinel markers below.
+
+# mar's own lockfile / version pointer
+.mm/lockfile.json
+
+# Memory pipeline runtime
+ops/memory/daily/
+ops/memory/reports/
+ops/memory/state.json
+ops/memory/last-flush.json
+ops/memory/*.log
+ops/memory/session-flush-*.md
+ops/memory/.venv/
+
+# Knowledge base (auto-compiled, not committed)
+knowledge/
+
+# Session in-progress artifacts
+sessions/active/*/phases/*/progress.md
+
+# Python bytecode (in case the project doesn't already ignore it)
+__pycache__/
+*.py[cod]
