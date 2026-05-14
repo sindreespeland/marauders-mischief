@@ -117,7 +117,7 @@ _Skip if all behavior is deterministic — mark `_n/a — all behavior is determ
 | `<path/to/eval-set.jsonl>` (N examples) | <metric — e.g. exact-match, rubric-score, BLEU> | ≥<threshold> |
 | `<path/to/edge-cases.jsonl>` (N examples) | <metric> | ≥<threshold> |
 
-Each row has an input set, a scoring approach, and a measurable threshold. Execute-agent writes both the eval data fixtures and the eval scripts as part of the implementation; test-agent runs them in Stage 4.
+Each row has an input set, a scoring approach, and a measurable threshold. Execute-step-agent writes both the eval data fixtures and the eval scripts as part of the implementation; test-strategist-agent declares them in `test-plan.md` and `test-runner-eval` runs them in Stage 4.
 
 ## Tester scenarios
 

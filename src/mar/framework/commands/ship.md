@@ -116,14 +116,16 @@ Update session.md: `current_stage: plan`, `status: awaiting-approval`. Do NOT co
 
 ### Step 2.2 — Sequential build stages (test → refine → simplify → verify)
 
-After all build steps complete, run the existing build stages. Each stage = fresh sub-agent invocation via Task tool.
+After all build steps complete, run the build stages. The **test stage is v8 multi-kind**: test-strategist plans which test kinds apply, dispatches per-kind specialist runners in parallel, then aggregates verdicts.
 
-| Stage | Agent | When |
+| Stage | Agent(s) | When |
 |---|---|---|
-| test | test-agent | always |
-| refine | refine-agent | only if test-agent reported failures (≤2 cycles) |
+| test-plan | test-strategist (plan mode) | always |
+| test-run | per-kind runners (parallel wave) | always, after test-plan |
+| test-aggregate | test-strategist (aggregate mode) | always, after wave returns |
+| refine | refine-agent | only if aggregate verdict = fail (≤2 cycles) |
 | simplify | simplify-agent | size ≥ M |
-| re-test | test-agent | only if simplify made non-trivial changes |
+| re-test | repeat test-plan + test-run + test-aggregate | only if simplify made non-trivial changes |
 | pre-PR verify | verify-agent | always |
 
 For each stage:
@@ -132,13 +134,67 @@ For each stage:
    [session: <id> | phase: <phase-id> | stage: <prev> → <stage>]
    ```
 2. Update `session.md`: `current_stage: <stage>`, `last_activity: now`.
-3. Dispatch the agent with `session_id`, `phase_id`, `plan_path`, plus stage-specific paths. Include `phases/<phase-id>/build-steps/` as input so the agent can see what each step delivered.
-4. Receive return:
-   - `status: complete` → next stage
-   - `status: paused` (manual step) → surface, stop
-   - `status: replan-needed` → surface, stop
-   - `status: test-fail` → if size ≥ M, dispatch refine-agent (max 2 cycles)
-   - `status: fail` (verify) → bounce to refine-agent with verification.md as input
+3. Dispatch the agent(s) with `session_id`, `phase_id`, `plan_path`, plus stage-specific paths. Include `phases/<phase-id>/build-steps/` as input so the agent can see what each step delivered.
+
+#### test-plan stage
+
+Dispatch `test-strategist-agent` in **plan mode**:
+- inputs: session_id, phase_id, plan_path, build_steps_dir, mode=`plan`
+- output: `phases/<phase-id>/test-plan.md`
+
+When complete, parse `test-plan.md`'s `## Kinds applicable` section to enumerate the kinds the strategist declared. Each applicable kind has its own `### Kind: <name>` block — these become the inputs to the per-kind runners.
+
+If no kinds are applicable (rare — strategist declared everything `n/a`) → log `[session: <id> | phase: <phase-id> | test-plan: no kinds applicable]`, write a trivial pass aggregate, skip to simplify/verify.
+
+#### test-run stage (wave-1 parallel dispatch)
+
+In a **single message**, dispatch ALL applicable runners in parallel via multiple Task tool calls:
+
+| Kind declared in test-plan | Runner agent |
+|---|---|
+| `unit` (includes types, lint) | `test-runner-unit` |
+| `eval` | `test-runner-eval` |
+| `agent-flow` | `test-runner-agent-flow` |
+| `browser` | `test-runner-browser` |
+| `perf` | `test-runner-perf` |
+
+Each runner gets: session_id, phase_id, plan_path, test_plan_path, plus `prior_failure_context` on retry.
+
+Wait for the full wave to return. Collect each runner's return value (`{status, kind, verdict, failure_count, fix_targets, report_path}`).
+
+If any runner returns `status: paused` (missing dep, port collision, browser tooling not installed, etc.):
+- Surface the pause reason + install/setup hint to user.
+- Stop the /mar:ship run with `status: paused` in session.md. The user resolves the dep, then resumes.
+
+#### test-aggregate stage
+
+Dispatch `test-strategist-agent` in **aggregate mode**:
+- inputs: session_id, phase_id, plan_path, test_plan_path, mode=`aggregate`, per-kind report paths from the wave
+- output: `phases/<phase-id>/test-report.md`
+
+Read the aggregate's verdict:
+- `pass` → advance to simplify (size ≥ M) or pre-PR verify
+- `fail` → dispatch refine-agent
+
+#### Refine on test-fail
+
+Dispatch `refine-agent`:
+- inputs: session_id, phase_id, plan_path, round=N, sources=[test_report_path, test_plan_path]
+- The strategist's `test-plan.md` carries per-kind fix-target globs; refine reads them before patching. Per-kind runner reports also carry their own fix-target suggestions.
+
+When refine returns `complete`, re-dispatch the test stage (test-plan → test-run → test-aggregate). Cap: **2 refine cycles** in the build loop.
+
+If 2 cycles exhausted with verdict still `fail`:
+- Pause with `{reason: stuck, recommend: replan}`.
+- Surface to user with the most recent test-report.md + the kinds still failing.
+
+#### Other stages
+
+Simplify / verify behave as before:
+- `status: complete` → next stage
+- `status: paused` (manual step) → surface, stop
+- `status: replan-needed` → surface, stop
+- verify `status: fail` → bounce to refine-agent with verification.md as input (same 2-cycle cap)
 
 After verify reports `pass`, advance to Stage 5.
 

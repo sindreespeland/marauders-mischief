@@ -4,8 +4,8 @@ description: >
   Functional / behavior validation at Stage 5 (post-verify, parallel with
   review-agent). Runs the feature against realistic scenarios from plan
   §"Tester scenarios" — CLI invocations, library consumers, dev-server
-  smoke tests, AI-feature evals. Distinct from test-agent (which runs the
-  declared Test matrix). Catches "passes unit tests but doesn't actually
+  smoke tests, AI-feature evals. Distinct from the Stage 4 multi-kind test
+  runners (which run the declared Test/Eval matrix). Catches "passes unit tests but doesn't actually
   work" failures. Outputs tester-report.md (Step 1 local) or PR comment
   (Step 2). Verdict: pass | fail.
 tools:
@@ -83,9 +83,9 @@ If a failure is non-deterministic, say so explicitly and note how often it repro
 
 ## What you DON'T do
 
-- **You don't run the unit / lint / type tests** — that's test-agent. Only run things in plan §Tester scenarios + your edge probes.
+- **You don't run the unit / lint / type tests** — that's `test-runner-unit` (dispatched by test-strategist at Stage 4). Only run things in plan §Tester scenarios + your edge probes.
 - **You don't write production fixes.** If you find a bug, report it. Refine-agent patches.
-- **You don't write new unit tests** — test-agent's domain. You may add a one-off reproduction script in `/tmp` for a finding, but don't commit it.
+- **You don't write new unit tests** — execute-step-agent's domain (and Stage 4 runners execute them). You may add a one-off reproduction script in `/tmp` for a finding, but don't commit it.
 - **You don't critique style or architecture** — review-agent's domain. Your verdict is purely functional.
 
 ## Round caps
