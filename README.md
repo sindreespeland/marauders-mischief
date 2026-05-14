@@ -6,7 +6,7 @@ A versioned, harness-agnostic development framework for AI-native software engin
 
 Built for Claude Code today; designed to support Codex CLI and Cursor in future releases.
 
-**Status:** Pre-release. v0.12.0 lands the PR-native flow. Every phase = one PR. The orchestrator opens a draft PR at Stage 2.2 of `/mar:ship` (after build steps, before tests run) via `create-phase-pr.sh`; the PR body is a derived view of `plan.md` (regenerated on every `/mar:iterate plan` and synced via `gh pr edit`). At Stage 5, `review-agent` and `tester-agent` switch to `mode: pr` — they write to session `.md` files as the **canonical source of truth** AND post a human-visible mirror to the PR (inline `gh pr review` for review, summary `gh pr comment` for tester). PR comments are one-way: agents do not read them back; refine reads only from session sources. The squash merge moves to `/mar:approve integrate`, which pre-checks `mergeStateStatus == CLEAN`, marks the PR ready, and runs `gh pr merge --squash` with integrate-agent's composed commit message. `integrate-agent` no longer pushes, creates, or merges — it composes the commit story only. Autonomous mode auto-runs the approve step at the integrate stage. New always-on safeguard: `gh-pr-failure hit` fires on any non-zero `gh` PR command in every mode including `autonomous`.
+**Status:** Pre-release. v0.13.0 redesigns `retrospect-agent` to separate audiences cleanly. The previous design had retrospect append findings to a framework-shared `ops/workflow/test-findings.md` — but that file was the maintainer's personal scratchpad shipped into every user's repo. v0.13 removes that artifact entirely. Retrospect now writes a structured per-session `sessions/archive/<id>/retrospect.md` (with `## Wins`, `## Session findings`, `## Framework findings`) and emits a clearly-delimited "ready to file" block in chat output formatted as GitHub Issue bodies targeted at `sindreespeland/marauders-mischief`. The maintainer copies the entries they want into real issues; external users can ignore the block. No automation, no telemetry. Severity is now action-oriented (`must-fix-next-version` / `worth-fixing` / `monitor` / `idea`) and findings carry structured fields (theme, autonomy-impact, cost estimate, recurrence) that promote severity automatically on repeat observation. Required-reading list refreshed for v7-v12 artifacts; v12+ sessions also audit PR state (safe to read post-archive). User repos no longer accumulate framework-improvement notes.
 
 ---
 
@@ -165,10 +165,11 @@ uv run --project ~/repos/marauders-mischief mar init
 - **v0.10** — refine hardened: protected surfaces (tests/fixtures/snapshots/evals) + checkpoint-and-revert on regression across all four refine loops
 - **v0.11** — verify hardened: route-based failure classification (refine/replan/user), mechanical pre-checks, structured evidence
 - **v0.12** — PR-native core: draft PR at Stage 2.2, review/tester in PR mode, squash-merge at `/mar:approve integrate`, push-on-clean-round
-- **v0.13** — PR-native polish: ready-for-review at Stage 5 verdict-clear, CI-status as a hard merge-block, worktree-per-phase (multi-phase parallelism)
-- **v0.14** — `mar update` (with conflict resolution), `mar status`, `mar doctor`
-- **v0.15** — Codex CLI adapter, Cursor adapter
-- **v0.16** — `mar update --auto-check` (optional auto-notify on session start)
+- **v0.13** — retrospect redesigned: per-session output (no shared file in user repos), structured findings with action-oriented severity + autonomy-impact + cost + recurrence, chat-output "ready to file" block for maintainer triage
+- **v0.14** — PR-native polish: ready-for-review at Stage 5 verdict-clear, CI-status as a hard merge-block, worktree-per-phase (multi-phase parallelism)
+- **v0.15** — `mar update` (with conflict resolution), `mar status`, `mar doctor`
+- **v0.16** — Codex CLI adapter, Cursor adapter
+- **v0.17** — `mar update --auto-check` (optional auto-notify on session start)
 
 ## License
 
