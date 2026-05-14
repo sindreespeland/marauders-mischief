@@ -1,0 +1,64 @@
+---
+session: {{SESSION_ID}}
+phase: {{PHASE_ID}}
+stage: simplify
+generated: {{GENERATED}}
+checkpoint_sha: {{CHECKPOINT_SHA}}
+re_test_kinds: {{RE_TEST_KINDS}}
+---
+
+# Simplify report: {{PHASE_ID}}
+
+Author edits + skeptic review for the cleanup pass. Lives in `phases/<id>/`.
+The orchestrator reads `re_test_kinds` to decide which v8 runners to
+re-dispatch — empty list means skip re-test.
+
+## Conventions extracted
+
+Sources read (in precedence order): plan `## Approach` `[DECIDED]` marks,
+nested `CLAUDE.md` files inside scope, root `CLAUDE.md`'s `## Code
+conventions` section, `.brain/STACK.md` pinned decisions.
+
+- "<rule>" (<source>)
+- "<rule>" (<source>)
+- (etc — only rules actually extracted; do not invent)
+
+## Applied (<count>)
+
+- `<file:line>` — <change> — <which rule, from which source>
+
+## Flagged — not applied (<count>)
+
+- `<file:line>` — <issue> — <recommendation> — <why not applied: scope / risk / test surface>
+
+## Surfaces left untouched
+
+<protected surfaces where candidates were found but not edited:>
+- `prompts/<name>.md` — N candidate cleanups skipped (prompt files are owned by refine-agent)
+- `tests/<name>.spec.ts` — N candidates skipped (test surface)
+
+## Re-test scope rationale
+
+<one paragraph: what was touched, which kinds the strategist declared
+applicable in test-plan.md, what's in re_test_kinds and why>
+
+## Skeptic review (round 1)
+
+**Verdict**: approve | request-changes
+
+### Comments
+- **[blocker]** `<file:line>` — <issue>
+- **[must-fix]** <area> — <issue>
+- **[nit]** <area> — <issue>
+
+### Summary
+<one-line summary>
+
+<!--
+## Skeptic review (round 2)   ← appended only if round 2 ran
+**Verdict**: approve | request-changes
+### Comments
+...
+### Summary
+...
+-->

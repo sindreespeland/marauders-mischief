@@ -66,6 +66,33 @@ persistent context.
 Full spec: `ops/workflow/README.md` (or `framework/schemas/workflow-spec.md`
 within the mar package).
 
+## Code conventions
+
+These are the default rules `simplify-author-agent` enforces at the
+cleanup pass. Edit, delete, or extend freely — the agent reads this
+section fresh each run and honors whatever's here.
+
+- No comments that state the obvious or reference the current task / fix
+  / caller. Comments are for non-obvious WHY (hidden constraint, subtle
+  invariant, workaround for a specific bug).
+- No multi-paragraph docstrings or multi-line comment blocks. One short
+  line max.
+- No error handling for scenarios that can't happen. Trust internal code
+  and framework guarantees. Only validate at system boundaries (user
+  input, external APIs).
+- No premature abstractions. Three similar lines is better than the
+  wrong abstraction.
+- No backwards-compatibility shims, `_unused` rename hacks, or
+  `// removed` placeholder comments for code you can just delete.
+- No feature flags or compat wrappers when you can simply change the
+  code.
+- Names should describe what a thing IS, not the task that produced it
+  (`UserSession`, not `user_session_for_login_flow`).
+
+Project- or sub-package-specific rules can live in nested `CLAUDE.md`
+files inside the directory they apply to. Local rules win over global
+ones.
+
 ## Guardrails
 
 <!-- Project-specific guardrails. Examples:

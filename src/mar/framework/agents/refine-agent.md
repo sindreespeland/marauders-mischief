@@ -98,7 +98,7 @@ Return with `reason`, `what_happened` (2–3 sentences), `proposed_delta` (what 
 
 ## Rules
 
-- Patch the minimum to fix the failure. **Don't refactor or "improve" while you're there** — that's simplify-agent's job at the next stage.
+- Patch the minimum to fix the failure. **Don't refactor or "improve" while you're there** — that's simplify-author-agent's job at the next stage.
 - Stay in plan `§Scope`. Scope hook will block you anyway; explicit awareness saves a roundtrip.
 - Never modify test-report.md, test-plan.md, per-kind runner reports (unit-report.md, eval-report.md, etc.), verification.md, or plan.md (those are contracts).
 - Review-comments.md and tester-report.md ARE editable in one specific way: appending `won't fix — <reason>` to a specific comment. Do not rewrite their structure or other entries.
