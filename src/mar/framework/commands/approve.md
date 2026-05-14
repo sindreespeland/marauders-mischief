@@ -64,21 +64,48 @@ The user has reviewed the latest `briefing-N.md` and is approving the meta-resea
 2. Update session.md: `status: in-progress`, advance `current_stage` to `execute`. Timeline: `<ts> plan approved (phase=<id>)`.
 3. Report: "Plan approved. Run /mar:ship to execute."
 
-### integrate (non-autonomous only)
+### integrate (v12 — PR-native squash merge)
 
-1. Read INTEGRATION.md.
-2. For each proposed `.brain/` writeback, ask the user per-entry (via AskUserQuestion) — accept / reject / edit. Apply accepted entries per CLAUDE.md writeback protocol.
-3. Run the commit:
-   - Step 1 (current — local only): stage plan-scoped files + session artifacts, commit using the message from INTEGRATION.md.
-   - Step 2 (deferred): for `real` services, commit, push to origin, open draft PR via `gh`.
-   - Never stage `sessions/active/*/phases/*/progress.md` (gitignored — double-check).
-4. If a PR body exists and user wants a PR: Step 1 → "PR creation deferred to Step 2." Step 2 → `gh pr create`.
-5. Update session.md: `status: integrated`.
-6. Offer to archive: "Session integrated. Archive now with /mar:session-archive?"
+1. Read INTEGRATION.md. It carries the composed commit message and (non-autonomous only) the proposed `.brain/` writebacks. integrate-agent does NOT merge — `/mar:approve integrate` does.
+2. For each proposed `.brain/` writeback, ask the user per-entry (via AskUserQuestion) — accept / reject / edit. Apply accepted entries per CLAUDE.md writeback protocol. (Autonomous sessions never produce writebacks, so this step is no-op for them.)
+3. Read the phase's `pr` number from `phases/<current_phase>/plan.md` frontmatter. This was populated at Stage 2.2 by `create-phase-pr.sh`. If `pr:` is missing (older session that pre-dates v12, or scratch-service session without a PR), fall back to the legacy local-commit path described in §Legacy fallback below.
+4. **Pre-flight the merge:**
+   ```bash
+   gh pr view <pr> --json mergeStateStatus,state,mergeable -q '"\(.state) \(.mergeable) \(.mergeStateStatus)"'
+   ```
+   - Required: `state == OPEN`, `mergeable == MERGEABLE`, `mergeStateStatus == CLEAN`.
+   - If `mergeStateStatus` is `BEHIND`, `DIRTY`, or `UNSTABLE`: surface to user with the specific status and remediation hint (rebase, resolve conflicts, wait for CI). Fire `gh-pr-failure hit` safeguard. Stop.
+   - If `mergeable == CONFLICTING`: same — stop, do not attempt merge.
+5. **Mark PR ready for review** (so it's not a draft when the merge fires):
+   ```bash
+   gh pr ready <pr>
+   ```
+   Hard-block on failure → `gh-pr-failure hit`.
+6. **Squash merge** with the composed commit story from INTEGRATION.md. Parse INTEGRATION.md for the `## Commit message` section; the first line is the subject, the rest is the body.
+   ```bash
+   gh pr merge <pr> --squash \
+     --subject "<commit subject from INTEGRATION.md>" \
+     --body-file <(<extracted commit body>)
+   ```
+   Alternatively, use `--body "<inlined body>"` if shell heredoc is cleaner. Hard-block on failure → `gh-pr-failure hit`.
+7. Update `session.md`: `status: integrated`. Update the phase's `plan.md` frontmatter `pr_state: merged`.
+8. Offer to archive: "Session integrated. PR #<pr> squash-merged. Archive now with /mar:session-archive?"
+
+#### Legacy fallback (no PR exists for this phase)
+
+If the phase has no `pr:` frontmatter (pre-v12 session, or service_type=`scratch` without a PR), fall back to the Step-1-local commit:
+- Stage plan-scoped files + session artifacts (never `sessions/active/*/phases/*/progress.md` — gitignored).
+- Commit locally with the message from INTEGRATION.md.
+- Tell the user: "Committed locally. Open and merge the PR manually if you want one — `/mar:approve integrate` skips the merge when no PR is registered on the phase."
+
+#### Autonomous mode
+
+Autonomous skips the user-facing writeback approval (no writebacks proposed) and runs steps 3–8 inline. Same hard-blocks. Same `gh-pr-failure hit` semantics.
 
 ## Rules
 
-- Never commit without the user having seen INTEGRATION.md. If `/mar:approve integrate` is run too fast, show INTEGRATION.md contents first and confirm.
-- Never push to a remote without explicit user request (and Step 2 wiring).
+- Never merge a PR without the user having seen INTEGRATION.md. If `/mar:approve integrate` is run too fast (no INTEGRATION.md generated yet), show it first and confirm.
+- The squash merge fires only after `mergeStateStatus: CLEAN` is confirmed. Don't override.
+- Push to remote happens via the PR's existing branch (already pushed during build); `/mar:approve integrate` itself does not run `git push` — it triggers `gh pr merge`, which handles the merge server-side.
 - If a writeback entry targets `.brain/PEOPLE.md`, refuse — that file is gitignored.
 - Approve never bypasses scope hooks or always-on safeguards.

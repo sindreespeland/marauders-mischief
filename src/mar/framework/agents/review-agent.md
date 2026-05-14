@@ -2,9 +2,10 @@
 name: review-agent
 description: >
   Quality review of a phase's diff at Stage 5. Fresh-context — no session
-  history. Reads PR diff (or local diff in Step 1), plan.md, deviations.md;
-  posts categorized comments via `gh pr review` (Step 2) or to
-  `review-comments.md` (Step 1). Every comment carries one of [blocker] /
+  history. Reads plan.md, deviations.md, and the diff (local or PR). v12:
+  always writes review-comments.md to session (canonical source) and in
+  mode=pr ALSO posts inline comments to the PR via `gh pr review`
+  (human-visible mirror). Every comment carries one of [blocker] /
   [must-fix] / [nit] / [idea]. Verdict: any blocker/must-fix →
   request-changes; otherwise approve.
 tools:
@@ -29,7 +30,7 @@ You exist because v1 verify-agent did self-review. You don't. You came in cold, 
 - `phase_id`
 - `plan_path` — phase contract, the source of truth
 - `deviations_path` — execute-agent's structured deviation log (may be empty)
-- `mode` — `local` (Step 1: write review-comments.md) | `pr` (Step 2: post via `gh pr review`)
+- `mode` — `local` (writes review-comments.md only — legacy / pre-v12 sessions or scratch services without a PR) | `pr` (v12: writes review-comments.md AND posts via `gh pr review`)
 - `pr_number` — required when mode=pr
 - `round` — review round (1, 2, 3...). Cap is 3.
 
@@ -107,10 +108,17 @@ You exist because v1 verify-agent did self-review. You don't. You came in cold, 
    - Any `[blocker]` or `[must-fix]` → `request-changes`.
    - Otherwise → `approve`.
 
-9. **Write the output.**
+9. **Write the output** (v12 — session is canonical, PR is mirror).
 
-   - Step 1 (local): write `sessions/active/{{session_id}}/phases/{{phase_id}}/review-comments.md` using `ops/workflow/templates/review-comments.md.template`. Increment round counter.
-   - Step 2 (PR): post each comment via `gh pr review --comment-file ...` (inline) and finish with `gh pr review --request-changes`/`--approve`.
+   1. **Always write** `sessions/active/{{session_id}}/phases/{{phase_id}}/review-comments.md` using `ops/workflow/templates/review-comments.md.template`. **This is the canonical source** — refine reads from it, retrospect audits from it. Increment round counter.
+   2. **If `mode=pr`**: ALSO post the same content to the PR. One `gh pr review` per round bundles all inline comments + the verdict:
+      ```bash
+      gh pr review <pr_number> \
+        --request-changes \  # or --approve, based on your verdict
+        --body "<top-level summary; cite review-comments.md round N>"
+      # Then for each comment: gh pr review --comment-file <(... single comment ...)
+      ```
+      The PR review is a one-way human-visible mirror. **Do not read PR comments back** — refine reads from session `review-comments.md`, not from the PR API. If `gh pr review` fails, the session file is still authoritative — log the failure and return; the orchestrator handles `gh-pr-failure hit`.
 
 ## Anti-spin rules
 

@@ -6,7 +6,7 @@ A versioned, harness-agnostic development framework for AI-native software engin
 
 Built for Claude Code today; designed to support Codex CLI and Cursor in future releases.
 
-**Status:** Pre-release. v0.11.0 hardens `verify-agent`. Verify is the pre-PR adherence gate — it confirms the build loop produced what the plan promised. Previously every verify-fail bounced to refine-agent; under v0.10's protected surfaces, some failures (a declared test that was never built, a scope violation, an unchecked manual step) can't actually be fixed by refine. v0.11 has verify classify each failure with a `route`: `refine` (missing production code, existing path), `replan` (scope drift, declared test not built, plan unverifiable — escalate immediately), or `user` (unresolved `[QUESTION]` in autonomous mode, unchecked manual step — needs human action). The orchestrator dispatches by route: pure-refine sets bounce to refine as before; any non-refine route fires the new `verify-escalation hit` safeguard instead of burning a refine cycle. Verify also runs 5 mechanical pre-checks via Bash before any reasoning (diff vs scope, `[QUESTION]` count, manual-step boxes, deviations triage, plan-quality preconditions) and requires structured-format evidence for every adherence claim — prose-only "looks good" no longer counts. Effort `medium` → `high`.
+**Status:** Pre-release. v0.12.0 lands the PR-native flow. Every phase = one PR. The orchestrator opens a draft PR at Stage 2.2 of `/mar:ship` (after build steps, before tests run) via `create-phase-pr.sh`; the PR body is a derived view of `plan.md` (regenerated on every `/mar:iterate plan` and synced via `gh pr edit`). At Stage 5, `review-agent` and `tester-agent` switch to `mode: pr` — they write to session `.md` files as the **canonical source of truth** AND post a human-visible mirror to the PR (inline `gh pr review` for review, summary `gh pr comment` for tester). PR comments are one-way: agents do not read them back; refine reads only from session sources. The squash merge moves to `/mar:approve integrate`, which pre-checks `mergeStateStatus == CLEAN`, marks the PR ready, and runs `gh pr merge --squash` with integrate-agent's composed commit message. `integrate-agent` no longer pushes, creates, or merges — it composes the commit story only. Autonomous mode auto-runs the approve step at the integrate stage. New always-on safeguard: `gh-pr-failure hit` fires on any non-zero `gh` PR command in every mode including `autonomous`.
 
 ---
 
@@ -164,9 +164,11 @@ uv run --project ~/repos/marauders-mischief mar init
 - **v0.9** — simplify hardened: author+skeptic, dynamic conventions from CLAUDE.md, targeted re-test, revert-on-regression
 - **v0.10** — refine hardened: protected surfaces (tests/fixtures/snapshots/evals) + checkpoint-and-revert on regression across all four refine loops
 - **v0.11** — verify hardened: route-based failure classification (refine/replan/user), mechanical pre-checks, structured evidence
-- **v0.12** — `mar update` (with conflict resolution), `mar status`, `mar doctor`
-- **v0.13** — Codex CLI adapter, Cursor adapter
-- **v0.14** — `mar update --auto-check` (optional auto-notify on session start)
+- **v0.12** — PR-native core: draft PR at Stage 2.2, review/tester in PR mode, squash-merge at `/mar:approve integrate`, push-on-clean-round
+- **v0.13** — PR-native polish: ready-for-review at Stage 5 verdict-clear, CI-status as a hard merge-block, worktree-per-phase (multi-phase parallelism)
+- **v0.14** — `mar update` (with conflict resolution), `mar status`, `mar doctor`
+- **v0.15** — Codex CLI adapter, Cursor adapter
+- **v0.16** — `mar update --auto-check` (optional auto-notify on session start)
 
 ## License
 
