@@ -97,7 +97,9 @@ files:
   - { source: scripts/workflow/check-credentials.py,   target: ops/workflow/scripts/check-credentials.py,   class: framework }
   - { source: scripts/workflow/check-scope.py,         target: ops/workflow/scripts/check-scope.py,         class: framework }
   - { source: scripts/workflow/derive-issue-body.py,   target: ops/workflow/scripts/derive-issue-body.py,   class: framework }
+  - { source: scripts/workflow/derive-pr-body.py,      target: ops/workflow/scripts/derive-pr-body.py,      class: framework }
   - { source: scripts/workflow/create-phase-issues.sh, target: ops/workflow/scripts/create-phase-issues.sh, class: framework }
+  - { source: scripts/workflow/create-phase-pr.sh,     target: ops/workflow/scripts/create-phase-pr.sh,     class: framework }
   - { source: scripts/workflow/current-session.sh,     target: ops/workflow/scripts/current-session.sh,     class: framework }
   - { source: scripts/workflow/set-session.sh,         target: ops/workflow/scripts/set-session.sh,         class: framework }
 
@@ -116,6 +118,7 @@ files:
   - { source: templates/workflow/test-report.md.template,      target: ops/workflow/templates/test-report.md.template,      class: framework }
   - { source: templates/workflow/simplify-report.md.template,  target: ops/workflow/templates/simplify-report.md.template,  class: framework }
   - { source: templates/workflow/issue-body.md.template,       target: ops/workflow/templates/issue-body.md.template,       class: framework }
+  - { source: templates/workflow/pr-body.md.template,          target: ops/workflow/templates/pr-body.md.template,          class: framework }
   - { source: templates/workflow/review-comments.md.template,  target: ops/workflow/templates/review-comments.md.template,  class: framework }
   - { source: templates/workflow/tester-report.md.template,    target: ops/workflow/templates/tester-report.md.template,    class: framework }
   - { source: templates/workflow/deviations.md.template,       target: ops/workflow/templates/deviations.md.template,       class: framework }

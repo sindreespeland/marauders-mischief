@@ -129,8 +129,14 @@ User wants to adjust the current phase plan. In v6, iterate runs the **author in
    python3 ops/workflow/scripts/derive-issue-body.py --session <id> --phase <phase-id>
    ```
    On non-zero exit → **halt** with stderr verbatim. The plan and the issue must agree.
-8. Update session.md timeline: `<ts> iterate plan — <direction>`. Hold at plan gate.
-9. Show the 5-option phase plan gate menu (see `/mar:plan` Step 7 for 2c).
+8. **Re-derive pr-body and sync PR** (v12) — mandatory if a PR has been opened for this phase. Check `phases/<phase-id>/plan.md` frontmatter for a `pr:` field. If present:
+   ```bash
+   python3 ops/workflow/scripts/derive-pr-body.py --session <id> --phase <phase-id>
+   gh pr edit <pr_number> --body-file sessions/active/<id>/phases/<phase-id>/pr-body.md
+   ```
+   On non-zero exit from either step → **halt**, fire `gh-pr-failure hit` safeguard, surface stderr verbatim. The plan and the PR body must agree. If no `pr:` field on plan frontmatter (PR not yet opened — iterate happens at the plan gate before Stage 2.2), skip silently.
+9. Update session.md timeline: `<ts> iterate plan — <direction>`. Hold at plan gate.
+10. Show the 5-option phase plan gate menu (see `/mar:plan` Step 7 for 2c).
 
 ### `integrate`
 
@@ -156,8 +162,8 @@ Across every gate, the iterate flow ends at the same gate it started at — neve
 ## Hard rules
 
 - Iterate **never** skips a gate. After iterate, the same gate is open again until the user approves.
-- If `derive-issue-body.py` fails (Step 1) or `gh issue edit` fails (Step 2 future), the iterate command **hard-blocks**. The plan and the issue must agree, or we don't move. Surface the error verbatim and stop.
-- Iterate **never hand-edits** issue-body.md, the GitHub issue body, or the PR body. Those are derived. Iterate regenerates plan.md (or meta-plan.md / INTEGRATION.md) and re-runs the derivation pipeline.
+- If `derive-issue-body.py`, `derive-pr-body.py`, or any `gh` command (issue edit / pr edit) fails, the iterate command **hard-blocks** and fires `gh-pr-failure hit` (v12) for the gh failures. The plan, the issue, and the PR body must all agree, or we don't move. Surface the error verbatim and stop.
+- Iterate **never hand-edits** issue-body.md, the GitHub issue body, pr-body.md, or the GitHub PR body. Those are derived. Iterate regenerates plan.md (or meta-plan.md / INTEGRATION.md) and re-runs the derivation pipeline.
 - Iterate respects the same scope hook as execute — the agent cannot drift outside plan scope.
 
 ## Rules

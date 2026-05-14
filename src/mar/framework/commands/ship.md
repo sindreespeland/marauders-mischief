@@ -21,13 +21,22 @@ For each refine dispatch:
 5. **Clear the refine flag.** Remove `sessions/active/<id>/.refine-active`. Do this in both success and failure paths — never leave the flag stuck on.
 6. **Re-dispatch the consumer** (test runners for build, review-agent for review loop, tester-agent for tester loop).
 7. **Compare the new failure set to the prior one:**
-   - Empty new set (clean) → advance out of the loop.
+   - Empty new set (clean) → advance out of the loop. **Push on clean** (see step 8).
    - New set is a subset of the prior set (partial progress, no new failures) → continue to round N+1 if under the cap.
    - Any failure appears in the new set that wasn't in the prior set → **regression**:
      ```bash
      git reset --hard <checkpoint_sha>~1
      ```
      Fire `refine-regression-wall hit` safeguard. Stop the /mar:ship run with a message that names the loop, the round, and the regressed failures.
+
+8. **Push on clean** (v12). When the round advances out cleanly (no failures), push the branch to update the PR so CI runs against the new state:
+   ```bash
+   git push origin HEAD
+   ```
+   - Only push on clean-advance, never on a regression revert (the revert leaves the branch where origin already is, no push needed).
+   - Hard-block on `git push` failure → fire `gh-pr-failure hit` safeguard.
+   - This keeps the PR's commit list to one push per refine round, not one per checkpoint, so CI noise stays low.
+   - If no PR has been opened yet for this phase (e.g. early in the build loop or pre-Stage-2.2), skip silently.
 
 ### Regression detection per loop
 
@@ -154,9 +163,29 @@ Options:
 
 Update session.md: `current_stage: plan`, `status: awaiting-approval`. Do NOT continue to Step 2.2.
 
-### Step 2.2 — Sequential build stages (test → refine → simplify → verify)
+### Step 2.2 — PR opens (v12)
 
-After all build steps complete, run the build stages. The **test stage is v8 multi-kind**: test-strategist plans which test kinds apply, dispatches per-kind specialist runners in parallel, then aggregates verdicts.
+After all build steps complete and before the test stage runs, open a draft PR for the phase. This makes the PR exist before review/tester run at Stage 5, so they can post inline comments against a real PR; it also gives CI a chance to run during build/refine cycles.
+
+1. Print breadcrumb: `[session: <id> | phase: <phase-id> | stage: execute → pr-open]`.
+2. Confirm current branch is NOT the repo's default branch (the script also enforces this; this is an early-exit pre-check).
+3. Run:
+   ```bash
+   bash ops/workflow/scripts/workflow/create-phase-pr.sh \
+     --session <session-id> --phase <phase-id>
+   ```
+4. **Hard-block on any non-zero exit.** Surface the script's stderr verbatim. Common failure modes the script itself surfaces:
+   - `gh` not authenticated → user runs `gh auth login`
+   - Origin remote missing or wrong → user fixes git remote
+   - PR creation denied (PAT scope) → user fixes token
+   - Current branch is the default branch → user creates a feature branch first
+5. On success, the script writes `pr` and `pr_url` to the phase's `plan.md` frontmatter and updates `session.md`'s `prs:` field. Read `pr` from `plan.md` frontmatter to use as `pr_number` in downstream Stage 5 dispatches.
+
+This step runs **once per phase** at the start of the build loop. It is NOT re-run on refine cycles; refine pushes new commits to the existing PR via push-on-clean-round (see "Push policy" below).
+
+### Step 2.3 — Sequential build stages (test → refine → simplify → verify)
+
+After all build steps complete and the PR is open, run the build stages. The **test stage is v8 multi-kind**: test-strategist plans which test kinds apply, dispatches per-kind specialist runners in parallel, then aggregates verdicts.
 
 | Stage | Agent(s) | When |
 |---|---|---|
@@ -384,7 +413,7 @@ In autonomous mode, the old "verify-fail → refine" path could spin a refine cy
 
 ## Step 3 — Stage 5: review-agent + tester-agent (parallel, iterative)
 
-Once pre-PR verify passes, dispatch review-agent and tester-agent **in parallel** (single message, two Task tool calls).
+Once pre-PR verify passes, dispatch review-agent and tester-agent **in parallel** (single message, two Task tool calls). Both run in **PR mode** (v12) — they write to session `.md` files as source of truth AND post to the actual PR for human visibility.
 
 ```
 [session: <id> | phase: <phase-id> | stage: verify → review+tester (round 1)]
@@ -392,12 +421,19 @@ Once pre-PR verify passes, dispatch review-agent and tester-agent **in parallel*
 
 ### Dispatch (round N)
 
+Read `pr` from `phases/<phase-id>/plan.md` frontmatter (populated at Step 2.2).
+
 - **review-agent**:
-  - inputs: session_id, phase_id, plan_path, deviations_path, mode=`local`, round=N
-  - output: `phases/<id>/review-comments.md` (new round overwrites prior — round N+1 references prior comments by reading the prior file before overwriting)
+  - inputs: session_id, phase_id, plan_path, deviations_path, mode=`pr`, pr_number=`<pr>`, round=N
+  - output: `phases/<id>/review-comments.md` (session source of truth, new round overwrites prior — round N+1 references prior comments by reading the prior file before overwriting) AND inline PR comments via `gh pr review` (one PR review per round, encapsulating all inline comments + verdict)
 - **tester-agent**:
-  - inputs: session_id, phase_id, plan_path, mode=`local`, round=N
-  - output: `phases/<id>/tester-report.md`
+  - inputs: session_id, phase_id, plan_path, mode=`pr`, pr_number=`<pr>`, round=N
+  - output: `phases/<id>/tester-report.md` (session source of truth) AND a summary `gh pr comment` linking back to the session report
+
+**Separation of concerns (v12):**
+- Session `.md` files are the **canonical** source — refine reads from them, retrospect audits from them.
+- PR comments are **one-way human-visible mirrors** — agents do NOT read PR comments back. The framework does not poll `gh pr comments` for user input.
+- If the user wants to give input mid-loop, the explicit mechanisms remain: `/mar:iterate plan "<note>"`, `/mar:continue ship "<note>"`, or creating `phases/<id>/user-comments.md` (refine consumes it).
 
 ### Aggregation
 
@@ -492,14 +528,18 @@ Set `status: awaiting-approval`. Report:
 ```
 [session: <id> | phase: <phase-id> | stage: review+tester → integrate (gate)]
 Phase <phase-id> Stage 5 clear.
+  pr: #<n> (draft) <pr_url>
   verify: pass
   review: approve (round <n>, <comments_count_total> comments resolved)
   tester: pass (round <n>, <scenarios_count> scenarios)
 
 Next:
-  /mar:integrate                            → run integrate-agent (commit story + .brain/ writebacks)
-  /mar:iterate plan "<note>"                → adjust plan and rebuild (regenerates issue-body too)
+  /mar:integrate                            → run integrate-agent (commit story composition + .brain/ writeback proposals)
+  /mar:iterate plan "<note>"                → adjust plan and rebuild (regenerates issue-body AND pr-body)
   /mar:replan                               → discard plan and start over
+
+The merge itself happens at /mar:approve integrate (v12) — gh pr merge --squash
+with integrate-agent's composed commit message. The PR stays draft until then.
 ```
 
 Stop.
@@ -508,9 +548,9 @@ Stop.
 
 Log timeline: `<ts> autonomous auto-dispatching integrate`. Inline-dispatch `/mar:integrate`'s pipeline.
 
-In Step 1 (no GitHub), autonomous's integrate produces INTEGRATION.md and (if writebacks not skipped) writes them. **In Step 1, autonomous does NOT push or open a PR — Step 2 wires that in.** The phase artifact stays local.
+`/mar:integrate` produces INTEGRATION.md (commit story composition). Autonomous skips `.brain/` writebacks (per v2 spec).
 
-Skip `.brain/` writebacks for autonomous (per v2 spec).
+After integrate-agent returns, autonomous mode also runs the equivalent of `/mar:approve integrate`'s merge logic (see `approve.md` → `integrate` action): `gh pr merge --squash` with the composed commit message. Pre-check `mergeStateStatus` must be `CLEAN`; on any failure, fire `gh-pr-failure hit` safeguard and stop.
 
 ## Step 5 — Between-phase handling (L/XL only)
 
@@ -533,6 +573,7 @@ These pause regardless of autonomy:
 - **Tester-fail-cap** (Stage 5 tester cap exhausted)
 - **refine-regression-wall hit** (v10) — a refine round introduced a failure that was not present before refine ran. Orchestrator reverts to the pre-refine checkpoint and surfaces the regression details. Fires in any of the four refine loops (build, verify, Stage 5 review, Stage 5 tester).
 - **verify-escalation hit** (v11) — verify-agent returned failures that route to `replan` or `user` (not refinable). Orchestrator does NOT dispatch refine; instead it surfaces the escalation with the failure details so the user (or, in autonomous mode, this safeguard) takes plan-level or human action.
+- **gh-pr-failure hit** (v12) — any `gh` PR operation returned non-zero: `create-phase-pr.sh` at Stage 2.2, `git push` on clean-round, `gh pr edit` (during plan iterate), `gh pr review` / `gh pr comment` (Stage 5 PR-mode posts), or `gh pr merge` (at integrate). Always fires; the script/orchestrator surfaces the gh stderr verbatim plus a remediation hint where one is recognizable.
 - Unresolved `[QUESTION]` on plan in autonomous mode
 - Secret-file write attempt
 - `derive-issue-body.py` failure (if iterate-plan happens mid-ship)

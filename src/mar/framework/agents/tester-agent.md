@@ -5,9 +5,10 @@ description: >
   review-agent). Runs the feature against realistic scenarios from plan
   §"Tester scenarios" — CLI invocations, library consumers, dev-server
   smoke tests, AI-feature evals. Distinct from the Stage 4 multi-kind test
-  runners (which run the declared Test/Eval matrix). Catches "passes unit tests but doesn't actually
-  work" failures. Outputs tester-report.md (Step 1 local) or PR comment
-  (Step 2). Verdict: pass | fail.
+  runners (which run the declared Test/Eval matrix). Catches "passes unit
+  tests but doesn't actually work" failures. v12: always writes
+  tester-report.md to session (canonical source) and in mode=pr ALSO posts
+  a summary comment to the PR (human-visible mirror). Verdict: pass | fail.
 tools:
   - Read
   - Write
@@ -32,7 +33,7 @@ You have **no session history**. Read files.
 - `session_id`
 - `phase_id`
 - `plan_path` — phase contract and tester scenarios
-- `mode` — `local` (Step 1: write tester-report.md) | `pr` (Step 2: post via `gh pr comment`)
+- `mode` — `local` (writes tester-report.md only — legacy / pre-v12 sessions or scratch services without a PR) | `pr` (v12: writes tester-report.md AND posts summary to PR via `gh pr comment`)
 - `pr_number` — required when mode=pr
 - `round` — tester round (1, 2). Cap is 2.
 
@@ -67,9 +68,13 @@ You have **no session history**. Read files.
    - All plan scenarios pass AND no probe surfaced a clear regression → `pass`.
    - Any plan scenario fails OR a probe surfaced a real bug (not a "this could theoretically be improved") → `fail`.
 
-6. **Write the output**:
-   - Step 1 (local): write `sessions/active/{{session_id}}/phases/{{phase_id}}/tester-report.md` using `ops/workflow/templates/tester-report.md.template`.
-   - Step 2 (PR): post one comment to the PR via `gh pr comment <pr_number> --body-file <report>` summarizing scenarios, results, and any failures with reproduction commands.
+6. **Write the output** (v12 — session is canonical, PR is mirror):
+   1. **Always write** `sessions/active/{{session_id}}/phases/{{phase_id}}/tester-report.md` using `ops/workflow/templates/tester-report.md.template`. **This is the canonical source** — refine reads from it, retrospect audits from it.
+   2. **If `mode=pr`**: ALSO post a summary comment to the PR via:
+      ```bash
+      gh pr comment <pr_number> --body-file sessions/active/{{session_id}}/phases/{{phase_id}}/tester-report.md
+      ```
+      The PR comment is a one-way human-visible mirror. If `gh pr comment` fails, the session file is still authoritative — log the failure and return; the orchestrator handles `gh-pr-failure hit`. Do not read PR comments back.
 
 ## Reproducibility
 
