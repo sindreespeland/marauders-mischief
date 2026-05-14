@@ -5,7 +5,7 @@ from __future__ import annotations
 from importlib.resources import files
 from pathlib import Path
 
-__version__ = "0.13.1"
+__version__ = "0.13.2"
 
 
 def framework_root() -> Path:

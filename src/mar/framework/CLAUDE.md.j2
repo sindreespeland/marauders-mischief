@@ -1,13 +1,13 @@
 # {{ project_name }}
 
 <!--
-This CLAUDE.md was scaffolded by `mar init`. Edit freely — mar won't
-touch this file on `mar update`. Task #7 will refine this template.
+This CLAUDE.md was scaffolded by `mar init`. Edit freely — `mar update`
+leaves this file alone (it's `class: scaffolded`).
 -->
 
 ## Context loading
 
-Always read first:
+Read first, every conversation:
 - `.brain/CONTEXT.md` — what we're building, who for, current phase
 - `.brain/STATE.md` — active workstreams, blockers, milestones
 
@@ -18,9 +18,47 @@ Then load based on task type:
 | Coding / architecture | `.brain/STACK.md` |
 | Decisions / planning | `.brain/DECISIONS.md`, `.brain/RISKS.md` |
 
+## Session awareness
+
+Before non-trivial work, check whether a `/mar:` session is active:
+
+```bash
+bash ops/workflow/scripts/current-session.sh
+```
+
+If **active**:
+- The phase plan at `sessions/active/<id>/phases/<phase>/plan.md` is the contract for the current work. Its `## Scope` declares which files you can write to.
+- Writes outside scope are **physically blocked** by `check-scope.py` (PreToolUse hook). The hook also blocks writes to `tests/`, fixtures, snapshots, and eval data during refine dispatches (v0.10).
+- The plan's `## Approach` `[DECIDED]` marks are not up for relitigation.
+- If you genuinely need a change that's out of scope or conflicts with a `[DECIDED]` mark, **return `replan-needed`** to the caller — don't try to work around the hook.
+
+If **no session**:
+- For non-trivial new work, run `/mar:session-start "<one-line goal>"` instead of free-form coding. The framework's value (planning, peer review, contract enforcement, autonomous safeguards) requires a session.
+- Tiny edits — typos, config tweaks, comment fixes, anything under ~30 min — can skip the framework. Just edit and commit.
+
+## Files are the source of truth
+
+Every workflow stage writes a `.md` artifact, and the next stage reads it. **Don't re-derive state from chat** — open the file.
+
+| Stage / concern | File |
+|---|---|
+| Phase contract (canonical) | `sessions/active/<id>/phases/<phase>/plan.md` |
+| Per-step handoff (v0.7) | `sessions/active/<id>/phases/<phase>/build-steps/step-N-summary.md` |
+| Test plan + per-kind reports (v0.8) | `sessions/active/<id>/phases/<phase>/test-plan.md`, `test-results/<kind>-report.md`, `test-report.md` |
+| Simplify cleanup + skeptic review (v0.9) | `sessions/active/<id>/phases/<phase>/simplify-report.md` |
+| Pre-PR adherence (v0.11) | `sessions/active/<id>/phases/<phase>/verification.md` |
+| Stage 5 review + tester | `sessions/active/<id>/phases/<phase>/review-comments.md`, `tester-report.md` |
+| Deviations log | `sessions/active/<id>/phases/<phase>/deviations.md` |
+| GitHub issue body (derived) | `sessions/active/<id>/phases/<phase>/issue-body.md` |
+| GitHub PR body (derived, v0.12) | `sessions/active/<id>/phases/<phase>/pr-body.md` |
+| Commit story + writebacks (per session) | `sessions/active/<id>/INTEGRATION.md` |
+| Post-archive audit (v0.13) | `sessions/archive/<id>/retrospect.md` |
+
+`issue-body.md` and `pr-body.md` are derived views of `plan.md`. Regenerate them via `derive-issue-body.py` / `derive-pr-body.py` after a plan iterate — don't hand-edit.
+
 ## Writeback Protocol
 
-When work produces knowledge worth preserving, write it back to `.brain/`:
+When work produces durable knowledge worth preserving, append to `.brain/`:
 
 | Discovery | Target file | Format |
 |-----------|-------------|--------|
@@ -28,28 +66,64 @@ When work produces knowledge worth preserving, write it back to `.brain/`:
 | Status change | `STATE.md` | Update in place — current state, not history |
 | New risk | `RISKS.md` | Append: risk, likelihood, impact, mitigation |
 | Technical decision | `STACK.md` | Append to decisions section |
-| Phase transition | `CONTEXT.md` | Update "Current Phase" section (rarely) |
+| Phase transition | `CONTEXT.md` | Update "Current phase" section (rare) |
 
 Rules:
 - Always include a date and brief rationale.
-- Read the target file before writing to avoid duplication.
-- `.brain/` files are distilled and concise — don't dump raw notes here.
+- Read the target file before writing — avoid duplication.
+- `.brain/` files are distilled and concise; raw notes belong in `research/` or `sessions/`.
+
+In autonomous mode, `.brain/` writebacks are skipped entirely — human-curated only.
+
+## Slash commands (quick reference)
+
+The full list lives at `.claude/commands/mar/`. Most-used:
+
+- `/mar:session-start` — start a session (size / kind / guidance / autonomy picker)
+- `/mar:plan` — advance the current planning sub-stage
+- `/mar:ship` — branch → execute → test → refine → simplify → verify → review + tester → draft PR
+- `/mar:approve <gate>` — pass a gate (`research`, `meta-plan`, `plan`, `integrate`, …)
+- `/mar:iterate <gate> "<note>"` — refine the gate's output without losing position
+- `/mar:redirect "<direction>"` — pivot the session
+- `/mar:reject <gate>` — discard and back up
+- `/mar:status` — where am I?
+- `/mar:retrospect <session-id>` — post-archive audit (after `/mar:session-archive`)
+
+## Safeguards (always-on, every autonomy mode)
+
+The framework can pause a session on any of these, in every autonomy mode including `autonomous`:
+
+- scope violation (write outside plan's `## Scope`)
+- refine-protected-surface write attempt (tests, fixtures, snapshots, evals)
+- secret-file write attempt
+- refine-regression-wall (refine round introduced a new failure → reverted)
+- verify-escalation (verify-fail with `route: replan` or `route: user`)
+- review-wall / tester-fail-cap (Stage 5 round caps)
+- execute-step-wall (single build step iteration cap)
+- gh-pr-failure (any `gh` PR command failed)
+- unresolved `[QUESTION]` on plan in autonomous mode
+- manual-step unmet
+- plan-quality preconditions failed (verify-agent)
+- `phase-research-wall` / `phase-plan-review-wall` (skeptic blockers unresolved)
+
+When a safeguard fires, the orchestrator surfaces the reason and stops. **Don't try to work around it.** Either fix the underlying state (e.g., complete the manual step, resolve the question), iterate the plan, or escalate.
 
 ## Repo map
 
 ```
-.brain/              Curated context. Distilled, concise, current.
-.claude/             Claude Code config (agents, commands, settings).
-ops/memory/          Knowledge capture pipeline.
-ops/workflow/        Development-session framework.
-ops/ideas/           Idea lifecycle machinery.
-research/            Raw research. Long-form, unstructured.
-sessions/            Active and archived development sessions.
+.brain/                      Curated context. Distilled, concise, current. You own.
+.claude/                     Claude Code config (agents, commands, settings).
+ops/memory/                  Knowledge capture pipeline.
+ops/workflow/                Development-session framework spec + scripts + templates.
+ops/ideas/                   Idea lifecycle machinery.
+research/                    Raw research. Long-form, unstructured.
+sessions/active/<id>/        In-progress sessions (plans, phase artifacts, integration).
+sessions/archive/<id>/       Archived sessions (immutable, plus retrospect.md if audited).
 ```
 
 ## Commit Convention
 
-After every meaningful change, stage and commit:
+Conventional Commits-style:
 
 ```
 <type>(<scope>): <short description>
@@ -57,41 +131,19 @@ After every meaningful change, stage and commit:
 
 Types: `feat`, `fix`, `chore`, `docs`, `refactor`, `test`, `ops`.
 
-## Development sessions
-
-For non-trivial work, use `/mar:session-start`. The framework provides
-size-adaptive sessions (XS/S/M/L/XL), multi-agent quality gates, and
-persistent context.
-
-Full spec: `ops/workflow/README.md` (or `framework/schemas/workflow-spec.md`
-within the mar package).
+When the framework is driving (`/mar:ship` → `/mar:approve integrate`), the commit story is **composed by integrate-agent** and applied as a squash merge via `gh pr merge --squash`. You don't commit by hand mid-session.
 
 ## Code conventions
 
-These are the default rules `simplify-author-agent` enforces at the
-cleanup pass. Edit, delete, or extend freely — the agent reads this
-section fresh each run and honors whatever's here.
+These are the default rules `simplify-author-agent` enforces at the cleanup pass (v0.9+). Edit, delete, or extend freely — the agent reads this section fresh each run and honors whatever's here. Project-specific rules can also live in nested `CLAUDE.md` files inside the directory they apply to (precedence: plan `[DECIDED]` > nested CLAUDE.md > this file > `.brain/STACK.md`).
 
-- No comments that state the obvious or reference the current task / fix
-  / caller. Comments are for non-obvious WHY (hidden constraint, subtle
-  invariant, workaround for a specific bug).
-- No multi-paragraph docstrings or multi-line comment blocks. One short
-  line max.
-- No error handling for scenarios that can't happen. Trust internal code
-  and framework guarantees. Only validate at system boundaries (user
-  input, external APIs).
-- No premature abstractions. Three similar lines is better than the
-  wrong abstraction.
-- No backwards-compatibility shims, `_unused` rename hacks, or
-  `// removed` placeholder comments for code you can just delete.
-- No feature flags or compat wrappers when you can simply change the
-  code.
-- Names should describe what a thing IS, not the task that produced it
-  (`UserSession`, not `user_session_for_login_flow`).
-
-Project- or sub-package-specific rules can live in nested `CLAUDE.md`
-files inside the directory they apply to. Local rules win over global
-ones.
+- No comments that state the obvious or reference the current task / fix / caller. Comments are for non-obvious WHY (hidden constraint, subtle invariant, workaround for a specific bug).
+- No multi-paragraph docstrings or multi-line comment blocks. One short line max.
+- No error handling for scenarios that can't happen. Trust internal code and framework guarantees. Only validate at system boundaries (user input, external APIs).
+- No premature abstractions. Three similar lines is better than the wrong abstraction.
+- No backwards-compatibility shims, `_unused` rename hacks, or `// removed` placeholder comments for code you can just delete.
+- No feature flags or compat wrappers when you can simply change the code.
+- Names should describe what a thing IS, not the task that produced it (`UserSession`, not `user_session_for_login_flow`).
 
 ## Guardrails
 
