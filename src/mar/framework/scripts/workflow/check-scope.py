@@ -75,6 +75,36 @@ ALWAYS_ALLOW = [
     "sessions/**",
 ]
 
+# Protected surfaces during refine dispatch (v10).
+#
+# refine-agent patches code in response to test/verify/review/tester failures.
+# It must NOT modify the contract surfaces — tests, fixture data, snapshot
+# baselines, eval datasets, and any path the plan cites as a tester scenario.
+# Patching the contract to make a failing test pass silently weakens the
+# contract; this is the failure mode this list closes.
+#
+# Enforced only when `<session>/.refine-active` exists. The /mar:ship
+# orchestrator touches this flag before dispatching refine and removes it
+# after refine returns, so the list applies during refine dispatches and
+# nowhere else. Execute-step's initial test/fixture writes are unaffected
+# because the flag isn't set during execute.
+#
+# If refine genuinely needs a protected-surface change, the contract is wrong
+# — that's `replan-needed` with citation, not a silent edit.
+REFINE_PROTECTED_SURFACES = [
+    "tests/**",
+    "**/__snapshots__/**",
+    "**/*.snap",
+    "**/*.snapshot",
+    "evals/**",
+    # Common fixture-data globs. Production code may also live in *.json files,
+    # so only paths under fixtures/ or test data trees are blocked here.
+    "tests/fixtures/**",
+    "**/fixtures/**/*.jsonl",
+    "**/fixtures/**/*.csv",
+    "**/fixtures/**/*.json",
+]
+
 
 def emit_allow() -> None:
     sys.exit(0)
@@ -283,6 +313,25 @@ def main() -> None:
             f"or /mar:stop to make session state explicit."
         )
         emit_allow()
+
+    # Refine protected surfaces (v10): when the orchestrator has flagged a
+    # refine dispatch in progress, block writes to contract-surface paths
+    # (tests, fixtures, snapshots, evals). The flag file is created by
+    # /mar:ship before each refine Task dispatch and removed after refine
+    # returns; see ops/workflow/README.md §v10 addition.
+    refine_active_flag = session_dir / ".refine-active"
+    if refine_active_flag.exists():
+        for pattern in REFINE_PROTECTED_SURFACES:
+            if glob_match(rel, pattern):
+                emit_deny(
+                    f"Refine protected surface: '{rel}' matches refine's "
+                    f"contract-protected glob '{pattern}'. Refine cannot "
+                    f"silently modify tests, fixtures, snapshots, or eval "
+                    f"data — those are the contract. Return replan-needed "
+                    f"with a citation (Test matrix row, runner output, or "
+                    f"scenario name) so the user can decide whether the "
+                    f"contract should change."
+                )
 
     phase_match = re.search(
         r"^current_phase:\s*(.+?)\s*$", session_text, re.MULTILINE

@@ -6,7 +6,7 @@ A versioned, harness-agnostic development framework for AI-native software engin
 
 Built for Claude Code today; designed to support Codex CLI and Cursor in future releases.
 
-**Status:** Pre-release. v0.9.0 hardens Stage 4.5 (Simplify): `simplify-agent` becomes `simplify-author-agent` + a fresh-context `simplify-skeptic-agent` reviews the diff before re-test. Conventions are no longer baked into the agent prompt — they're extracted at runtime from `CLAUDE.md` (root + nested), `.brain/STACK.md`, and the plan's `[DECIDED]` marks; defaults now ship in a `## Code conventions` section of the scaffolded `CLAUDE.md`. Re-test is targeted (only the v8 runners that could regress for what was touched) and revertable — a regression after simplify rolls back the checkpoint commit and advances to verify rather than bouncing to refine.
+**Status:** Pre-release. v0.10.0 hardens `refine-agent` against silent contract weakening and silent codebase degradation. Refine now cannot write to contract surfaces (`tests/**`, fixture data, snapshot baselines, `evals/**`) — the PreToolUse scope hook enforces the block during refine dispatches via a per-session `.refine-active` flag the orchestrator manages. If a fix would require changing a protected surface, refine returns `replan-needed` with a citation (Test matrix row, runner output, or scenario name) and the user — or, in autonomous mode, a new safeguard — decides whether the contract should change. The orchestrator also makes a checkpoint commit before every refine dispatch (build loop, verify loop, both Stage 5 loops); if the post-refine consumer reports a failure that wasn't there before refine ran, the checkpoint is reverted (`git reset --hard`) and the new `refine-regression-wall hit` safeguard fires. Both safeguards fire in every autonomy mode, including `autonomous`.
 
 ---
 
@@ -162,9 +162,10 @@ uv run --project ~/repos/marauders-mischief mar init
 - **v0.7** — execute step-decomposition: plan declares build steps; fresh-context execute-step-agent per step; bounded context for the doing stage
 - **v0.8** — multi-kind testing: test-strategist + per-kind runners (unit / eval / agent-flow / browser / perf) dispatched in parallel; target-aware refine
 - **v0.9** — simplify hardened: author+skeptic, dynamic conventions from CLAUDE.md, targeted re-test, revert-on-regression
-- **v0.10** — `mar update` (with conflict resolution), `mar status`, `mar doctor`
-- **v0.11** — Codex CLI adapter, Cursor adapter
-- **v0.12** — `mar update --auto-check` (optional auto-notify on session start)
+- **v0.10** — refine hardened: protected surfaces (tests/fixtures/snapshots/evals) + checkpoint-and-revert on regression across all four refine loops
+- **v0.11** — `mar update` (with conflict resolution), `mar status`, `mar doctor`
+- **v0.12** — Codex CLI adapter, Cursor adapter
+- **v0.13** — `mar update --auto-check` (optional auto-notify on session start)
 
 ## License
 

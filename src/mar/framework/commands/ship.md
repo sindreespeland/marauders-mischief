@@ -4,6 +4,46 @@ description: Run execute → test → refine → simplify → re-test → pre-PR
 
 Kick off the v2 build pipeline for the current phase. Sequential build loop, then parallel review + tester at Stage 5. Step 1 runs review-agent and tester-agent in **local-file mode** — they write to artifact files, not GitHub. Step 2 swaps the backend to PR comments.
 
+## Refine wrapper pattern (v10)
+
+Every refine dispatch in this orchestrator — the build loop after test-fail, the verify loop after verify-fail, and both Stage 5 loops (review and tester) — follows the same wrapper. The pattern closes two failure modes: silent contract weakening (refine edits a test instead of code) and silent codebase degradation (a fix breaks something that was passing).
+
+For each refine dispatch:
+
+1. **Set the refine flag.** Create `sessions/active/<id>/.refine-active` (empty file). This activates `check-scope.py`'s protected-surface block — tests, fixtures, snapshots, and eval data are denied to writes during refine. The flag is per-session, not per-phase, because the hook resolves the active session via the per-window pointer.
+2. **Make a checkpoint commit** before refine edits:
+   ```bash
+   git add -A && git commit -m "chore(refine): checkpoint round=<N> phase=<phase-id> loop=<build|review|tester>"
+   ```
+   Save the resulting commit sha as `<checkpoint_sha>`.
+3. **Save the prior failure set** (see "Regression detection" below).
+4. **Dispatch refine-agent via Task** with the standard inputs for that loop.
+5. **Clear the refine flag.** Remove `sessions/active/<id>/.refine-active`. Do this in both success and failure paths — never leave the flag stuck on.
+6. **Re-dispatch the consumer** (test runners for build, review-agent for review loop, tester-agent for tester loop).
+7. **Compare the new failure set to the prior one:**
+   - Empty new set (clean) → advance out of the loop.
+   - New set is a subset of the prior set (partial progress, no new failures) → continue to round N+1 if under the cap.
+   - Any failure appears in the new set that wasn't in the prior set → **regression**:
+     ```bash
+     git reset --hard <checkpoint_sha>~1
+     ```
+     Fire `refine-regression-wall hit` safeguard. Stop the /mar:ship run with a message that names the loop, the round, and the regressed failures.
+
+### Regression detection per loop
+
+| Loop | Failure-set identifier |
+|---|---|
+| Build (test) | Set of `(kind, test_id)` tuples parsed from each per-kind runner's report. |
+| Verify | Set of fail-item identifiers (rule/check names) parsed from verification.md's `## Fails` section. |
+| Review (Stage 5) | Count of `[blocker]` + `[must-fix]` comments in review-comments.md. Regression = new count > prior count. |
+| Tester (Stage 5) | Set of failing scenario names parsed from tester-report.md. |
+
+If a report is malformed and the identifier set can't be extracted, conservatively treat the round as non-regressing and let the existing round-cap safeguards (`review-wall hit`, `tester-fail-cap`) catch divergence. Don't block on parse errors.
+
+### Why this is orchestrator-only
+
+Refine itself doesn't know about checkpoints. The orchestrator owns the safety belt — same separation as verify (orchestrator runs the verify command, not the agent). Checkpoint commits stay in history through Stage 5 and get squashed at integrate.
+
 ## Step 1 — Preconditions
 
 1. Run `bash ops/workflow/scripts/current-session.sh`. Error if it exits non-zero.
@@ -177,15 +217,38 @@ Read the aggregate's verdict:
 - `pass` → advance to simplify (size ≥ M) or pre-PR verify
 - `fail` → dispatch refine-agent
 
-#### Refine on test-fail
+#### Refine on test-fail (v10 wrapper)
 
-Dispatch `refine-agent`:
-- inputs: session_id, phase_id, plan_path, round=N, sources=[test_report_path, test_plan_path]
-- The strategist's `test-plan.md` carries per-kind fix-target globs; refine reads them before patching. Per-kind runner reports also carry their own fix-target suggestions.
+Apply the v10 refine wrapper (see "Refine wrapper pattern" above):
 
-When refine returns `complete`, re-dispatch the test stage (test-plan → test-run → test-aggregate). Cap: **2 refine cycles** in the build loop.
+1. **Set flag:** `touch sessions/active/<id>/.refine-active`.
+2. **Checkpoint:** `git add -A && git commit -m "chore(refine): checkpoint round=<N> phase=<phase-id> loop=build"`. Save sha as `<checkpoint_sha>`.
+3. **Save prior failure set:** parse `test-report.md` per-kind, collect `(kind, test_id)` tuples into `prior_failures`.
+4. **Dispatch refine-agent:**
+   - inputs: session_id, phase_id, plan_path, round=N, sources=[test_report_path, test_plan_path]
+   - The strategist's `test-plan.md` carries per-kind fix-target globs; refine reads them before patching. Per-kind runner reports also carry their own fix-target suggestions.
+5. **Clear flag:** `rm sessions/active/<id>/.refine-active` (always, even if refine errored).
+6. Handle refine return:
+   - `replan-needed` → surface, stop. If `protected_surface_escalation` is populated, include the citation in the surfaced message.
+   - `complete` → continue to re-test.
+7. **Re-dispatch test stage** (test-plan → test-run → test-aggregate).
+8. **Compare:** parse the new `test-report.md`, collect `new_failures`. If any `(kind, test_id)` in `new_failures` is not in `prior_failures` → regression:
+   ```bash
+   git reset --hard <checkpoint_sha>~1
+   ```
+   Fire `refine-regression-wall hit` safeguard with:
+   ```
+   [session: <id> | phase: <phase-id> | refine-regression-wall hit (build loop round <N>)]
+   Refine introduced new failures not present in the prior round. Reverted to pre-refine checkpoint.
+   Regressed failures: <list of (kind, test_id) tuples>
+   Original failures (still open): <list>
+   Recommended: /mar:iterate plan "<note>" if contract was wrong, or manual inspection.
+   ```
+   Update `session.md`: `status: stuck-refine-regression`. Stop.
 
-If 2 cycles exhausted with verdict still `fail`:
+Cap: **2 refine cycles** in the build loop.
+
+If 2 cycles exhausted with verdict still `fail` (no regression, but stuck):
 - Pause with `{reason: stuck, recommend: replan}`.
 - Surface to user with the most recent test-report.md + the kinds still failing.
 
@@ -256,9 +319,20 @@ Dispatch `verify-agent`:
 - `status: complete` → advance to Stage 5
 - `status: paused` (manual step) → surface, stop
 - `status: replan-needed` → surface, stop
-- `status: fail` → bounce to refine-agent with verification.md as input (2-cycle cap)
+- `status: fail` → bounce to refine-agent with verification.md as input (2-cycle cap, v10 wrapper)
 
-If verify reports `fail` after refine cycles exhausted, pause with `{reason: stuck, recommend: replan}`.
+When bouncing to refine on verify-fail, apply the v10 refine wrapper:
+
+1. **Set flag:** `touch sessions/active/<id>/.refine-active`.
+2. **Checkpoint:** `git add -A && git commit -m "chore(refine): checkpoint round=<N> phase=<phase-id> loop=verify"`. Save sha as `<checkpoint_sha>`.
+3. **Save prior failure set:** parse verification.md `## Fails` section into a set of fail-item identifiers (rule/check names).
+4. **Dispatch refine-agent** with sources=[verification_path], round=N.
+5. **Clear flag:** `rm sessions/active/<id>/.refine-active`.
+6. Handle refine return (replan-needed → surface and stop; complete → continue).
+7. **Re-dispatch verify-agent.**
+8. **Compare** new verification.md fail items to prior. Any new item → regression → `git reset --hard <checkpoint_sha>~1` → fire `refine-regression-wall hit` (loop=verify) → stop.
+
+If verify reports `fail` after refine cycles exhausted (no regression, but stuck), pause with `{reason: stuck, recommend: replan}`.
 
 ## Step 3 — Stage 5: review-agent + tester-agent (parallel, iterative)
 
@@ -284,25 +358,54 @@ When both return:
 - review verdict = `approve` AND tester verdict = `pass` → advance to Step 4 (integrate gate).
 - review verdict = `request-changes` OR tester verdict = `fail` → dispatch refine-agent (Step 3a).
 
-### Step 3a — Refine within Stage 5
+### Step 3a — Refine within Stage 5 (v10 wrapper)
 
 Print breadcrumb:
 ```
 [session: <id> | phase: <phase-id> | stage: review+tester → refine (round N)]
 ```
 
-Dispatch `refine-agent`:
-- inputs: session_id, phase_id, plan_path, round=N
-- sources (whichever produced new comments this round):
-  - review_comments_path (if review request-changes)
-  - tester_report_path (if tester fail)
-  - user_comments_path (optional — see "User intervention" below)
+Apply the v10 refine wrapper. Stage 5 has two concurrent failure surfaces (review + tester), so the regression check is the union: a new `[blocker]+[must-fix]` review comment OR a new failing tester scenario counts as regression.
 
-When refine returns `complete`:
+1. **Set flag:** `touch sessions/active/<id>/.refine-active`.
+2. **Checkpoint:** `git add -A && git commit -m "chore(refine): checkpoint round=<N> phase=<phase-id> loop=stage5"`. Save sha as `<checkpoint_sha>`.
+3. **Save prior failure sets:**
+   - `prior_review_count` = count of `[blocker]` + `[must-fix]` lines in current review-comments.md.
+   - `prior_tester_scenarios` = set of failing scenario names parsed from current tester-report.md.
+4. **Dispatch refine-agent:**
+   - inputs: session_id, phase_id, plan_path, round=N
+   - sources (whichever produced new comments this round):
+     - review_comments_path (if review request-changes)
+     - tester_report_path (if tester fail)
+     - user_comments_path (optional — see "User intervention" below)
+5. **Clear flag:** `rm sessions/active/<id>/.refine-active`.
+6. Handle refine return:
+   - `replan-needed` → surface, stop. Include `protected_surface_escalation` citation if present.
+   - `complete` → continue.
+7. **Re-dispatch review-agent and tester-agent in parallel** (round N+1).
+8. **Compare:**
+   - `new_review_count` = count of `[blocker]` + `[must-fix]` in new review-comments.md.
+   - `new_tester_scenarios` = set of failing scenarios in new tester-report.md.
+   - **Regression** if either:
+     - `new_review_count > prior_review_count` (review got worse), OR
+     - Any name in `new_tester_scenarios` is not in `prior_tester_scenarios` (tester regressed).
+   - On regression:
+     ```bash
+     git reset --hard <checkpoint_sha>~1
+     ```
+     Fire `refine-regression-wall hit`:
+     ```
+     [session: <id> | phase: <phase-id> | refine-regression-wall hit (Stage 5 round <N>)]
+     Refine introduced new issues not present in the prior round. Reverted to pre-refine checkpoint.
+     Review delta: <prior_review_count> → <new_review_count>
+     Tester regressions: <new_tester_scenarios - prior_tester_scenarios>
+     Recommended: inspect review-comments.md and tester-report.md, then /mar:iterate plan if contract was wrong.
+     ```
+     Update `session.md`: `status: stuck-refine-regression`. Stop.
+
+When refine + re-dispatch + comparison passes without regression:
 - Increment round counter.
-- **Re-dispatch review-agent and tester-agent** (round N+1, in parallel).
-
-When refine returns `replan-needed` → surface, stop.
+- Loop continues per the round caps below.
 
 ### Round caps (hardcoded)
 
@@ -374,11 +477,13 @@ After the final phase integrates: stop. Report session summary.
 These pause regardless of autonomy:
 - Manual step unmet
 - Scope violation (PreToolUse hook fired)
+- **Refine-protected surface write attempt** (v10) — refine tried to write to a contract surface (tests, fixtures, snapshots, eval data); the hook denied it. Refine should return `replan-needed` with citation; if it retries, surface and stop.
 - Test-fail after refine loop exhausted (build loop)
 - Replan requested
 - **execute-step-wall hit** (v7) — a single step's internal iteration cap (3) was exhausted. Surfaces step number + failed verify command output.
 - **Review-wall** (Stage 5 review cap exhausted)
 - **Tester-fail-cap** (Stage 5 tester cap exhausted)
+- **refine-regression-wall hit** (v10) — a refine round introduced a failure that was not present before refine ran. Orchestrator reverts to the pre-refine checkpoint and surfaces the regression details. Fires in any of the three refine loops (build, Stage 5 review, Stage 5 tester).
 - Unresolved `[QUESTION]` on plan in autonomous mode
 - Secret-file write attempt
 - `derive-issue-body.py` failure (if iterate-plan happens mid-ship)
