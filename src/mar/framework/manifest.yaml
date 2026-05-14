@@ -37,7 +37,8 @@ files:
   - { source: agents/test-runner-browser.md,      target: .claude/agents/test-runner-browser.md,      class: framework }
   - { source: agents/test-runner-perf.md,         target: .claude/agents/test-runner-perf.md,         class: framework }
   - { source: agents/refine-agent.md,       target: .claude/agents/refine-agent.md,       class: framework }
-  - { source: agents/simplify-agent.md,     target: .claude/agents/simplify-agent.md,     class: framework }
+  - { source: agents/simplify-author-agent.md,  target: .claude/agents/simplify-author-agent.md,  class: framework }
+  - { source: agents/simplify-skeptic-agent.md, target: .claude/agents/simplify-skeptic-agent.md, class: framework }
   - { source: agents/verify-agent.md,       target: .claude/agents/verify-agent.md,       class: framework }
   - { source: agents/review-agent.md,       target: .claude/agents/review-agent.md,       class: framework }
   - { source: agents/tester-agent.md,       target: .claude/agents/tester-agent.md,       class: framework }
@@ -113,6 +114,7 @@ files:
   - { source: templates/workflow/step-summary.md.template,     target: ops/workflow/templates/step-summary.md.template,     class: framework }
   - { source: templates/workflow/test-plan.md.template,        target: ops/workflow/templates/test-plan.md.template,        class: framework }
   - { source: templates/workflow/test-report.md.template,      target: ops/workflow/templates/test-report.md.template,      class: framework }
+  - { source: templates/workflow/simplify-report.md.template,  target: ops/workflow/templates/simplify-report.md.template,  class: framework }
   - { source: templates/workflow/issue-body.md.template,       target: ops/workflow/templates/issue-body.md.template,       class: framework }
   - { source: templates/workflow/review-comments.md.template,  target: ops/workflow/templates/review-comments.md.template,  class: framework }
   - { source: templates/workflow/tester-report.md.template,    target: ops/workflow/templates/tester-report.md.template,    class: framework }

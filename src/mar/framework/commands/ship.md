@@ -124,8 +124,9 @@ After all build steps complete, run the build stages. The **test stage is v8 mul
 | test-run | per-kind runners (parallel wave) | always, after test-plan |
 | test-aggregate | test-strategist (aggregate mode) | always, after wave returns |
 | refine | refine-agent | only if aggregate verdict = fail (≤2 cycles) |
-| simplify | simplify-agent | size ≥ M |
-| re-test | repeat test-plan + test-run + test-aggregate | only if simplify made non-trivial changes |
+| simplify-author | simplify-author-agent | size ≥ M |
+| simplify-skeptic | simplify-skeptic-agent | always after author (≤1 refine round) |
+| simplify-retest | per-kind runners (targeted wave) | only if author's `re_test_kinds` is non-empty |
 | pre-PR verify | verify-agent | always |
 
 For each stage:
@@ -188,15 +189,74 @@ If 2 cycles exhausted with verdict still `fail`:
 - Pause with `{reason: stuck, recommend: replan}`.
 - Surface to user with the most recent test-report.md + the kinds still failing.
 
-#### Other stages
+#### Simplify stage (v9 — author + skeptic + targeted re-test + revert-on-regression)
 
-Simplify / verify behave as before:
-- `status: complete` → next stage
+Only runs when phase size ≥ M (S/M sessions skip simplify and go straight to pre-PR verify).
+
+##### simplify-author (round 1)
+
+Dispatch `simplify-author-agent`:
+- inputs: session_id, phase_id, plan_path, test_plan_path
+- author creates a checkpoint commit (`chore(simplify): checkpoint pre-edit phase=<phase-id>`) BEFORE any edits.
+- output: `phases/<phase-id>/simplify-report.md` + applied edits in the working tree
+
+Read return value: `{status, checkpoint_sha, applied_count, flagged_count, re_test_kinds, surfaces_untouched_count, report_path}`.
+
+If `applied_count == 0`: skip skeptic + re-test, advance to pre-PR verify.
+
+##### simplify-skeptic (round 1)
+
+Dispatch `simplify-skeptic-agent`:
+- inputs: session_id, phase_id, plan_path, test_plan_path, simplify_report_path, checkpoint_sha
+- skeptic appends a `## Skeptic review (round 1)` section to `simplify-report.md`.
+
+Read return value: `{verdict, blocker_count, must_fix_count, nit_count}`.
+
+- `verdict: approve` → advance to simplify-retest (or pre-PR verify if `re_test_kinds: []`).
+- `verdict: request-changes` → dispatch simplify-author round 2.
+
+##### simplify-author (round 2 — only if skeptic round 1 = request-changes)
+
+Re-dispatch `simplify-author-agent` with the skeptic's comments:
+- inputs: same as round 1, plus `prior_skeptic_comments_path = simplify-report.md`
+- author addresses `[blocker]` and `[must-fix]` comments. Reuses the same `checkpoint_sha` (does `git reset --soft <sha>` and re-edits).
+
+Then re-dispatch `simplify-skeptic-agent` (round 2).
+
+- `verdict: approve` → advance to simplify-retest.
+- `verdict: request-changes` after round 2 → **revert and skip simplify entirely**:
+  ```bash
+  git reset --hard <checkpoint_sha>~1
+  ```
+  Append `simplify: rejected-by-skeptic (round 2 still has blockers)` to `phases/<phase-id>/summary.md`. Advance to pre-PR verify. Do not bounce to refine — simplify is a polish pass, not a contract gate.
+
+##### simplify-retest (targeted)
+
+If author returned `re_test_kinds: []` → skip this step. Advance to pre-PR verify.
+
+Otherwise, dispatch ONLY the per-kind runners named in `re_test_kinds`, in parallel (single message, multiple Task calls). Same wave-1 pattern as the main test stage:
+
+```
+For each kind in re_test_kinds:
+  dispatch test-runner-<kind> with session_id, phase_id, plan_path, test_plan_path
+```
+
+Wait for the wave. Read each runner's `{verdict, failure_count, fix_targets, report_path}`.
+
+- All runners `verdict: pass` → advance to pre-PR verify.
+- Any runner `verdict: fail` → **revert simplify and skip**:
+  ```bash
+  git reset --hard <checkpoint_sha>~1
+  ```
+  Append `simplify: skipped-due-to-regression (kind=<failing-kind>)` to `phases/<phase-id>/summary.md`. Advance to pre-PR verify. **Do not dispatch refine-agent on simplify's re-test failures** — refine patches forward; the right move is to drop simplify's diff and continue with the pre-simplify state.
+
+#### Verify stage
+
+Dispatch `verify-agent`:
+- `status: complete` → advance to Stage 5
 - `status: paused` (manual step) → surface, stop
 - `status: replan-needed` → surface, stop
-- verify `status: fail` → bounce to refine-agent with verification.md as input (same 2-cycle cap)
-
-After verify reports `pass`, advance to Stage 5.
+- `status: fail` → bounce to refine-agent with verification.md as input (2-cycle cap)
 
 If verify reports `fail` after refine cycles exhausted, pause with `{reason: stuck, recommend: replan}`.
 
