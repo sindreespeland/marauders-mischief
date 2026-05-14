@@ -8,7 +8,7 @@ generated: {{TIMESTAMP}}
 
 # Verification: {{PHASE_SLUG}}
 
-Pre-PR adherence check. Fresh-context — verifier has no session history. Reads plan.md + diff + test-report.md only.
+Pre-PR adherence check. Fresh-context — verifier has no session history. Reads plan.md + diff + test-report.md + simplify-report.md + deviations.md.
 
 **Quality review happens at Stage 5 (review-agent), not here.** This stage is binary: did we ship what the contract said we would ship, and did the declared tests confirm it?
 
@@ -16,42 +16,117 @@ Pre-PR adherence check. Fresh-context — verifier has no session history. Reads
 
 **<pass | fail>**
 
-`pass` = scope adhered, every DoD box ticked with evidence, every Success criterion has a cited evidence line.
-`fail` = any of those missing — bounce back to refine.
+`pass` = all mechanical pre-checks passed AND all adherence checks passed.
+`fail` = any check missed. See route classification below; not all failures route to refine.
 
-No `concerns` middle ground. Concerns are review-agent's job.
+## Routes present (orchestrator routing summary)
 
-## Scope adherence
+- refine: <true | false>
+- replan: <true | false>
+- user: <true | false>
 
-- All changed files within plan §Scope: <yes / no — list deltas if any>
-- No files in plan §"WILL NOT touch" list were modified: <yes / no>
+Orchestrator behavior:
+- Only `refine` → bounce to refine-agent (v10 wrapper applies).
+- `replan` or `user` present → escalate immediately; do not dispatch refine.
 
-## Definition of Done
+## Mechanical pre-checks
+
+These run before adherence reasoning. Any failure here is automatically a verify-fail with the route shown.
+
+### Pre-check 1: diff vs scope
+
+- Command: `git diff --name-only $(git merge-base HEAD main)..HEAD`
+- Status: <pass | fail>
+- Files outside scope: <list or "none">
+- Files in WILL-NOT-touch: <list or "none">
+- Route (if fail): replan
+
+### Pre-check 2: unresolved [QUESTION] on plan
+
+- Autonomy mode: <interactive | normal | streamlined | autonomous>
+- `[QUESTION]` count in plan: <N>
+- Status: <pass (count is 0, or mode allows residual questions) | fail (autonomous mode with count > 0)>
+- Quoted questions (if any): <quotes or "none">
+- Route (if fail): user
+
+### Pre-check 3: unchecked manual steps
+
+- Unchecked boxes in plan `## Manual steps`: <N>
+- Status: <pass | fail>
+- Quoted unchecked items (if any): <quotes or "none">
+- Route (if fail): user
+
+### Pre-check 4: deviations triage
+
+- `deviations.md` present: <yes | no>
+- Per-entry classification:
+  - within-intent: <count>
+  - scope-creep: <count>
+  - plan-wrong: <count>
+- Status: <pass | fail>
+- Quoted offending entries (if any): <quotes or "none">
+- Route (if fail): replan
+
+### Pre-check 5: plan-quality preconditions
+
+- Test matrix rows missing command: <list or "none">
+- Success criteria not citing matrix row: <list or "none">
+- Vague DoD checkboxes: <list or "none">
+- `## Scope` parseable: <yes | no>
+- Status: <pass | fail>
+- Route (if fail): replan
+
+## Adherence checks
+
+Only filled when all mechanical pre-checks passed. Each section reports per-item status with cited evidence in one of the allowed formats:
+
+- `git-diff:<path>:<line-range>`
+- `test-report.md#<kind>:<test_id>`
+- `simplify-report.md#<section>`
+- `manual-check:<who>:<when>`
+
+### Scope adherence
+
+- All changed files within plan §Scope: <yes | no — list deltas if any>
+- No files in plan §"WILL NOT touch" list were modified: <yes | no>
+
+### Definition of Done
 
 For each box in plan §Definition of Done:
 
-- [ ] <DoD item> — evidence: <command output snippet | file:line | "verified by Test matrix row <kind>">
+- [ ] <DoD item> — evidence: <citation or "missing"> — route (if missing): <refine | replan>
 - [ ] <DoD item> — evidence: <...>
 
-## Test matrix evidence
+### Test matrix evidence
 
 For each row in plan §Test matrix:
 
-| Kind | Command | Result | Evidence |
-|---|---|---|---|
-| unit | <cmd> | pass / fail | <output snippet or pointer to test-report.md section> |
-| lint | <cmd> | pass / fail | <...> |
-| types | <cmd> | pass / fail | <...> |
+| Kind | Command | Ran? | Result | Evidence | Route (if fail) |
+|---|---|---|---|---|---|
+| unit | <cmd> | yes/no | pass/fail | <citation> | <refine/replan> |
+| eval | <cmd> | yes/no | pass/fail | <citation> | <refine/replan> |
 
-## Success-criteria evidence
+### Success criteria evidence
 
 For each criterion in plan §Success criteria:
 
-1. <criterion> — verified by: <Test matrix row> — evidence: <snippet or path>
+1. <criterion> — cites: <Test matrix row> — evidence: <citation or "missing"> — route (if missing): <refine | replan>
+
+## Failures (consolidated)
+
+<list each fail item with section, what_missing, evidence, route, reason, suggested_fix>
+
+Example:
+- section: dod
+  what_missing: "Endpoint /healthz returns 200 — no evidence in diff"
+  evidence: none
+  route: refine
+  reason: code-missing
+  suggested_fix: "Add /healthz handler in src/api/health.py per plan §Approach"
 
 ## Recommendation
 
 - `pass` → proceed to Stage 5 (review-agent + tester-agent).
-- `fail` → list fixes needed below; bounce to refine-agent.
-
-<list, if fail>
+- `fail` with only `refine` routes → bounce to refine-agent (v10 wrapper applies).
+- `fail` with any `replan` route → surface to user (in autonomous mode: fires `verify-escalation hit` safeguard).
+- `fail` with any `user` route → surface to user; cannot proceed without human action.
