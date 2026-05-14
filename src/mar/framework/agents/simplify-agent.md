@@ -98,7 +98,7 @@ generated: <timestamp>
 
 - Stay within plan scope.
 - If tests passed before you ran, they must pass after — run tests again before returning if you made non-trivial changes.
-- Never touch test files. That's test-agent's domain.
+- Never touch test files. They're authored by execute-step-agent and run by the Stage 4 multi-kind runners.
 - Never introduce new abstractions. You only remove and tighten.
 
 ## Completion

@@ -1,0 +1,65 @@
+---
+session: {{SESSION_ID}}
+phase: {{PHASE_ID}}
+stage: test-plan
+generated: {{GENERATED}}
+strategist: test-strategist-agent
+---
+
+# Test plan for {{PHASE_ID}}
+
+Decides which test kinds apply to this phase. The plan declares **intent**
+(Test matrix, Eval matrix, Tester scenarios); this document declares **means**
+(which specialist runners to dispatch + how).
+
+Per-kind blocks below tell each runner what to run, what acceptance to use,
+and what files refine-agent should target on failure.
+
+## Kinds applicable
+
+<one block per applicable kind. Each runner dispatches against its block.>
+
+### Kind: <unit | eval | agent-flow | browser | perf>
+
+**Applies because**: <one-line reason grounded in plan + build-steps>
+
+**Invocation**:
+```bash
+<concrete command(s) the runner should execute>
+```
+
+**Acceptance**: <how to read pass/fail — cite plan's Test matrix row, Eval matrix
+threshold, Tester scenario, or perf-budget item>
+
+**Fix targets**: <file globs to suggest to refine-agent on failure>
+- `<path or glob>` — <why this file type is the likely fix location>
+
+**Runtime setup** (optional, declare only when the test needs something running):
+```bash
+<commands to run before the test — e.g. start dev server, prep test database>
+```
+
+**Runtime teardown** (optional):
+```bash
+<cleanup — e.g. kill dev server, drop test DB>
+```
+
+## Kinds not applicable
+
+<for each kind we considered but skipped, one bullet with reason:>
+
+- **<kind>** — skipped because <reason>. E.g. "no LLM involvement in this phase
+  per Contract", or "no UI surface — phase is internal-API only".
+
+## Refine guidance
+
+When any kind fails, refine-agent reads this document's "Fix targets" by kind
+and consults them before editing. This is the v8 target-awareness mechanism —
+prevents refine from patching code when the issue is in a prompt file.
+
+Fix-target precedence per kind:
+- **unit / types / lint** → production code (`src/**`)
+- **eval** → prompts (`prompts/**`) first, then scoring/parse code
+- **agent-flow** → prompts + tool definitions first, then agent wiring
+- **browser** → frontend (`src/frontend/**` / `*.tsx` / `*.css`) first, then API
+- **perf** → algorithm code in hot paths first, then config

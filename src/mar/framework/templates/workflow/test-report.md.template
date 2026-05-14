@@ -1,0 +1,54 @@
+---
+session: {{SESSION_ID}}
+phase: {{PHASE_ID}}
+stage: test-report
+generated: {{GENERATED}}
+strategist: test-strategist-agent
+verdict: {{VERDICT}}
+---
+
+# Test report for {{PHASE_ID}}
+
+Aggregate of all per-kind runner reports. Verdict is the unified pass/fail
+that `/mar:ship` reads to decide whether to advance or refine.
+
+## Verdict: {{VERDICT}}
+
+<one-line summary>
+
+## Per-kind verdicts
+
+| Kind | Runner | Verdict | Failures | Report |
+|---|---|---|---|---|
+| unit | test-runner-unit | pass | 0 | `test-results/unit-report.md` |
+| eval | test-runner-eval | **fail** | 1 | `test-results/eval-report.md` |
+| agent-flow | test-runner-agent-flow | pass | 0 | `test-results/agent-flow-report.md` |
+| browser | test-runner-browser | n/a | — | not applicable (per test-plan.md) |
+| perf | test-runner-perf | n/a | — | not applicable (per test-plan.md) |
+
+## Failures by kind
+
+<for each kind with verdict=fail, summarize:>
+
+### eval failures
+- **`evals/auth/v1.jsonl`** — accuracy 0.92 < threshold 0.95 (200 examples)
+  - Top failing examples: see `test-results/eval-report.md`
+  - Fix targets: `prompts/classifier.md`, `prompts/few-shot.md`
+
+(Repeat per failing kind.)
+
+## Refine guidance
+
+For refine-agent — fix targets by failing kind, in priority order:
+
+<list per failing kind, copied from each runner's report:>
+
+- **eval** failures: `prompts/classifier.md`, `prompts/few-shot.md`
+- (etc.)
+
+## Stop conditions / pauses
+
+<if any runner returned `paused` (manual step, missing dep, etc.), list here:>
+
+- (none, or:)
+- **test-runner-browser**: paused — `playwright install` not run; needs `cd <repo> && playwright install` to fetch browsers.

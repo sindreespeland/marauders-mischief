@@ -1,4 +1,4 @@
-# mar-workflow — Development Session Framework (v7)
+# mar-workflow — Development Session Framework (v8)
 
 Custom AI-native development workflow for this project. Two-level decomposition (session → phases → stages), contract-shaped plans, fresh-context review + functional tester at Stage 5, 3-way iterate-able gates, plan.md as single source of truth.
 
@@ -8,7 +8,9 @@ Custom AI-native development workflow for this project. Two-level decomposition 
 
 **v5 addition (carried)**: Stage 1 (phase research) gets a 5-section structured output schema and a hypothesis-driven prompt — `research-agent` surfaces options, distills external API docs, finds reference patterns, carries inherited constraints, names open unknowns. The line between research and planning is enforced: research surfaces, phase-plan-agent decides. For L/XL phases or `deep` guidance, an optional `phase-research-skeptic-agent` runs a 1-round adversarial review. The phase research gate gets a 4-option menu (approve / iterate / revise meta-plan / reject) and fires in more modes — `normal` mode now gates L/XL phase research, not just `interactive`. `/mar:revise` extends to be valid at the phase research gate, routing to meta-plan iteration.
 
-**v7 addition**: Stage 3 (Execute) gets step-decomposition. The phase plan declares N build steps (sub-todos) in a new `## Build steps` section, populated by `phase-plan-author-agent` in alignment with the chosen Implementation strategy. Each step is dispatched to a fresh `execute-step-agent` (renamed from `execute-agent`) — bounded context per step, lossless state passed forward via structured `step-N-summary.md` files. `/mar:ship` orchestrates: dispatch → optional `Verify` command check → retry on fail (cap 3) → advance. The motivating problem is long-running execute agents accumulating context until working state degrades; per-step fresh dispatch keeps every agent's context small. New always-on safeguard: `execute-step-wall hit` (a single step's internal iteration cap exhausted). `phase-plan-skeptic-agent` gains 6 checks on Build steps quality (populated, sized, ordered to strategy, scope ⊆ plan §Scope, output state concrete, AI strategies declare Verify). No new commands, no gate changes — only the engine of execute changes.
+**v7 addition (carried)**: Stage 3 (Execute) gets step-decomposition. The phase plan declares N build steps (sub-todos) in a new `## Build steps` section, populated by `phase-plan-author-agent` in alignment with the chosen Implementation strategy. Each step is dispatched to a fresh `execute-step-agent` (renamed from `execute-agent`) — bounded context per step, lossless state passed forward via structured `step-N-summary.md` files. `/mar:ship` orchestrates: dispatch → optional `Verify` command check → retry on fail (cap 3) → advance. The motivating problem is long-running execute agents accumulating context until working state degrades; per-step fresh dispatch keeps every agent's context small. New always-on safeguard: `execute-step-wall hit` (a single step's internal iteration cap exhausted). `phase-plan-skeptic-agent` gains 6 checks on Build steps quality (populated, sized, ordered to strategy, scope ⊆ plan §Scope, output state concrete, AI strategies declare Verify). No new commands, no gate changes — only the engine of execute changes.
+
+**v8 addition**: Stage 4 (Test) gets multi-kind decomposition. The single `test-agent` is replaced by a **strategist + per-kind specialist runners** flow. `test-strategist-agent` (dual-mode: `plan` / `aggregate`) first reads plan + build-steps and writes `test-plan.md` declaring which test kinds apply (`unit`, `eval`, `agent-flow`, `browser`, `perf`). `/mar:ship` then dispatches the applicable per-kind runners — `test-runner-unit`, `test-runner-eval`, `test-runner-agent-flow`, `test-runner-browser`, `test-runner-perf` — **in parallel** (wave-1 dispatch, one Task call per runner in a single message). Each runner has its own operational knowledge embedded in its prompt (no Skills or plugins) — eval handles promptfoo/deepeval/inspect-ai/judge models, browser manages dev-server lifecycle with trap-on-EXIT teardown, perf reports distributions not single numbers, etc. Each runner writes its own per-kind report under `phases/<id>/test-results/<kind>-report.md` with a `## Fix targets` section. Strategist then dispatches in `aggregate` mode to write a unified `test-report.md` carrying the binary verdict. `refine-agent` becomes **target-aware**: it reads the strategist's per-kind fix-target globs (eval → prompts first, browser → frontend first, etc.) before patching, so a prompt-quality failure doesn't get "fixed" by editing production code. The motivating problem is the v7 `test-agent` had no plan for non-traditional test kinds (UI, agentic flows, evals), and refine-agent had no target awareness when failures spanned code vs. prompts. The old `test-agent` is removed. No new commands, no gate changes — only the engine of test changes.
 
 **v6 addition (carried)**: Stage 2c (phase planning) gets the strategist-author-skeptic pattern at per-phase grain. `phase-plan-agent` is renamed to `phase-plan-author-agent` (3 modes: draft/refine/iterate) and consumes the v0.5 5-section research properly — picks libraries from research's landscape, uses external API surface to inform contracts, adapts research's reference patterns, carries inherited constraints, passes open unknowns through as `[QUESTION]` marks. A new `phase-plan-skeptic-agent` runs adversarial fresh-context review with verdict + categorized comments; up to 2 internal refine rounds before the user-facing phase plan gate fires. The implementation strategy catalogue gains 3 AI-native entries (`eval-first`, `prompt-first`, `tool-by-tool`); plan.md.template gains 3 optional sections for AI/agentic phases (LLM/Model decisions, Eval matrix, Prompt design). The phase plan gate gets a 5-option menu (approve / iterate / revise research / revise meta-plan / reject). `/mar:revise` extends further: at phase plan gate, target can be `research` (back up to phase research) or `meta-plan` (back up further).
 
@@ -186,8 +188,13 @@ All agents are **Opus 4.7**. Thinking spectrum: `medium / high / xhigh / max`. N
 | **meta-plan-author-agent** | max | writes `meta-plan.md` against the chosen strategy (renamed from `meta-plan-agent`); supports `draft` / `refine` / `iterate` modes (v4) |
 | **meta-plan-skeptic-agent** | xhigh | adversarial fresh-context review of the meta-plan; verdict + `[blocker]`/`[must-fix]`/`[nit]` comments (v4) |
 | **execute-step-agent** | **xhigh** | implements ONE build step per fresh-context dispatch. Reads plan + prior step summaries + own step description. Emits structured step-N-summary.md. Bounded context — never accumulates state across steps. (v7 — renamed from `execute-agent`) |
-| test-agent | medium | run declared Test matrix |
-| refine-agent | high | patch failures + PR comments |
+| **test-strategist-agent** | **xhigh** | v8 Stage 4 dispatcher. `plan` mode: reads plan + build-steps + diff, writes `test-plan.md` declaring which test kinds apply with per-kind invocation blocks and fix-target globs. `aggregate` mode: reads per-kind runner reports, writes unified `test-report.md` with binary verdict. |
+| **test-runner-unit** | medium | v8 specialist for deterministic command-line tests: unit, types, lint. Runs declared command, parses output, fails on non-zero or threshold breach. |
+| **test-runner-eval** | high | v8 specialist for LLM eval sets: accuracy / faithfulness / latency / cost against thresholds. Knows promptfoo, deepeval, inspect-ai, judge-model patterns. Fix-targets default to prompts, not code. |
+| **test-runner-agent-flow** | high | v8 specialist for agentic flow tests: multi-turn conversation validation + tool-use validation + adversarial scenarios. LLM-as-judge for soft acceptance; deterministic tool-call inspection. |
+| **test-runner-browser** | high | v8 specialist for UI end-to-end + visual regression (playwright, cypress). Owns dev-server lifecycle: start, wait for ready, run tests, trap-on-EXIT teardown. Fix-targets default to frontend. |
+| **test-runner-perf** | medium | v8 specialist for performance benchmarks. Knows pytest-benchmark, locust, k6. Reports p50/p95/p99 distributions across multiple runs, not single numbers. Fix-targets favor algorithm code over config. |
+| refine-agent | high | target-aware (v8): reads test-plan.md's per-kind fix-target globs before patching, so eval failures patch prompts not code, browser failures patch frontend not API. Also handles PR-style review/tester comments at Stage 5. |
 | simplify-agent | medium | cleanup within scope |
 | verify-agent | medium | pre-PR adherence (binary pass/fail) |
 | review-agent | xhigh | quality review on PR |
@@ -251,6 +258,8 @@ ops/workflow/
     tester-report.md.template   # tester-agent output (local mode)
     deviations.md.template      # execute-step-agent's structured deviation log
     step-summary.md.template    # v7 — structured handoff between build steps
+    test-plan.md.template       # v8 — test-strategist (plan mode) output
+    test-report.md.template     # v8 — test-strategist (aggregate mode) output
     verification.md.template    # narrowed: pass/fail adherence + DoD evidence
     phase-summary.md.template
     integration.md.template
@@ -297,7 +306,14 @@ sessions/
         step-2-summary.md
         ...
       deviations.md             # tracked — execute-step-agent's deviation log (cross-step rollup)
-      test-report.md
+      test-plan.md              # v8 — test-strategist (plan mode): which kinds apply + fix-target globs
+      test-results/             # v8 — per-kind runner reports
+        unit-report.md          # only kinds the strategist declared applicable
+        eval-report.md
+        agent-flow-report.md
+        browser-report.md
+        perf-report.md
+      test-report.md            # v8 — test-strategist (aggregate mode): unified verdict over per-kind reports
       simplify-report.md
       verification.md
       review-comments.md        # Step 1 local mode
