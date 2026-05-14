@@ -77,6 +77,42 @@ Refine itself doesn't know about checkpoints. The orchestrator owns the safety b
      Loop until either all-present (continue) or user aborts (`status: paused`, `last_activity: now`, stop).
    - The script verifies presence-by-name only, never reads values. If the session has `## Credentials` set to `none`, the gate trivially passes.
 
+6. **Branch precondition** (v0.13.1, hard-blocking). Each phase = one branch + one PR; the orchestrator handles the branch so the user doesn't have to switch manually.
+
+   Determine three values:
+   - `DEFAULT_BRANCH` — `gh repo view --json defaultBranchRef -q .defaultBranchRef.name` if `gh` is available and `origin` is set; otherwise fall back to `main`.
+   - `PHASE_BRANCH` — `phase/<current_phase>`, where `<current_phase>` is read from session.md frontmatter `current_phase:`.
+   - `CURRENT` — `git rev-parse --abbrev-ref HEAD`.
+
+   Three cases:
+
+   a. **`CURRENT == PHASE_BRANCH`** → continue. The branch already exists from a prior `/mar:ship` run for this phase (e.g. a paused safeguard that the user resolved).
+
+   b. **`CURRENT == DEFAULT_BRANCH`** → create the phase branch and switch:
+      ```bash
+      # If origin exists, sync local default branch with remote first.
+      git fetch origin "$DEFAULT_BRANCH" 2>/dev/null || true
+      git pull --ff-only origin "$DEFAULT_BRANCH" 2>/dev/null || true
+
+      # Create and switch. Dirty working tree follows the checkout.
+      git checkout -b "$PHASE_BRANCH"
+      ```
+      Continue.
+
+   c. **`CURRENT` is some other branch** (not `PHASE_BRANCH`, not `DEFAULT_BRANCH`) → refuse and stop:
+      ```
+      [ship: branch precondition failed]
+      Expected branch '<PHASE_BRANCH>' or '<DEFAULT_BRANCH>', currently on '<CURRENT>'.
+
+      Most likely cause: prior phase's branch is still checked out after merge.
+      Recover with:
+        git checkout <DEFAULT_BRANCH> && git pull --ff-only
+        /mar:ship
+      ```
+      Update `session.md`: `status: paused`, `last_activity: now`. Stop. (Not an `awaiting-approval` state — the user just needs to switch branches and re-invoke.)
+
+   **L/XL between-phase note:** after phase N merges via `/mar:approve integrate`, the local working copy is still on the (merged) `phase/<N>` branch — the merge happened server-side. For phase N+1, the user (or the autonomous orchestrator at Step 5) must `git checkout <default> && git pull` before invoking `/mar:plan` for the next phase. Otherwise case (c) will fire when `/mar:ship` runs. See Step 5 for the autonomous-mode handling.
+
 If any precondition fails, state the reason and stop.
 
 ## Step 2 — Build loop (per-step execute, then sequential build stages)
@@ -555,8 +591,13 @@ After integrate-agent returns, autonomous mode also runs the equivalent of `/mar
 ## Step 5 — Between-phase handling (L/XL only)
 
 After integrate completes for a phase, if more phases remain, branch on `autonomy`:
-- `interactive` / `normal`: stop and report: "Phase complete. Next phase: <id>. Run `/mar:plan` to proceed."
-- `streamlined` / `autonomous`: between-phase compaction (orchestrator main thread compacts, retains meta-plan + last phase's summary), then auto-run `/mar:plan` for the next phase. No ack pause.
+- `interactive` / `normal`: stop and report: `Phase complete. Next phase: <id>. Run /mar:plan to proceed. (You're still on the merged 'phase/<prev-id>' branch; run 'git checkout <default> && git pull' first.)`.
+- `streamlined` / `autonomous`: **branch reset** (v0.13.1) — orchestrator runs:
+  ```bash
+  git checkout <DEFAULT_BRANCH>
+  git pull --ff-only origin <DEFAULT_BRANCH>
+  ```
+  Then between-phase compaction (orchestrator main thread compacts, retains meta-plan + last phase's summary). Then auto-run `/mar:plan` for the next phase. The next `/mar:ship` will then hit case (b) of the branch precondition and create `phase/<next-id>` cleanly. No ack pause.
 
 After the final phase integrates: stop. Report session summary.
 
