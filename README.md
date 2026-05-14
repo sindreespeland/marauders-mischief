@@ -6,7 +6,7 @@ A versioned, harness-agnostic development framework for AI-native software engin
 
 Built for Claude Code today; designed to support Codex CLI and Cursor in future releases.
 
-**Status:** Pre-release. v0.8.0 ships multi-kind testing — Stage 4 splits the single `test-agent` into a `test-strategist-agent` (plans which kinds apply) plus five specialist runners dispatched in parallel: `test-runner-unit`, `test-runner-eval`, `test-runner-agent-flow`, `test-runner-browser`, `test-runner-perf`. Eval runner knows promptfoo / deepeval / inspect-ai. Browser runner manages dev-server lifecycle. `refine-agent` is target-aware — eval failures patch prompts not code, browser failures patch frontend not API.
+**Status:** Pre-release. v0.9.0 hardens Stage 4.5 (Simplify): `simplify-agent` becomes `simplify-author-agent` + a fresh-context `simplify-skeptic-agent` reviews the diff before re-test. Conventions are no longer baked into the agent prompt — they're extracted at runtime from `CLAUDE.md` (root + nested), `.brain/STACK.md`, and the plan's `[DECIDED]` marks; defaults now ship in a `## Code conventions` section of the scaffolded `CLAUDE.md`. Re-test is targeted (only the v8 runners that could regress for what was touched) and revertable — a regression after simplify rolls back the checkpoint commit and advances to verify rather than bouncing to refine.
 
 ---
 
@@ -161,9 +161,10 @@ uv run --project ~/repos/marauders-mischief mar init
 - **v0.6** — phase plan v6: author + skeptic at per-phase grain; 10-entry implementation strategy catalogue (incl. 3 AI-native); 3 optional plan sections for AI/agentic phases; 5-option phase plan gate
 - **v0.7** — execute step-decomposition: plan declares build steps; fresh-context execute-step-agent per step; bounded context for the doing stage
 - **v0.8** — multi-kind testing: test-strategist + per-kind runners (unit / eval / agent-flow / browser / perf) dispatched in parallel; target-aware refine
-- **v0.9** — `mar update` (with conflict resolution), `mar status`, `mar doctor`
-- **v0.10** — Codex CLI adapter, Cursor adapter
-- **v0.11** — `mar update --auto-check` (optional auto-notify on session start)
+- **v0.9** — simplify hardened: author+skeptic, dynamic conventions from CLAUDE.md, targeted re-test, revert-on-regression
+- **v0.10** — `mar update` (with conflict resolution), `mar status`, `mar doctor`
+- **v0.11** — Codex CLI adapter, Cursor adapter
+- **v0.12** — `mar update --auto-check` (optional auto-notify on session start)
 
 ## License
 
