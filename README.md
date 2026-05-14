@@ -6,7 +6,7 @@ A versioned, harness-agnostic development framework for AI-native software engin
 
 Built for Claude Code today; designed to support Codex CLI and Cursor in future releases.
 
-**Status:** Pre-release. v0.7.0 ships execute step-decomposition — phase plans declare N build steps; each step gets its own fresh-context execute-step-agent dispatch (renamed from execute-agent). Bounded context per step solves the long-running-agent context-accumulation problem.
+**Status:** Pre-release. v0.8.0 ships multi-kind testing — Stage 4 splits the single `test-agent` into a `test-strategist-agent` (plans which kinds apply) plus five specialist runners dispatched in parallel: `test-runner-unit`, `test-runner-eval`, `test-runner-agent-flow`, `test-runner-browser`, `test-runner-perf`. Eval runner knows promptfoo / deepeval / inspect-ai. Browser runner manages dev-server lifecycle. `refine-agent` is target-aware — eval failures patch prompts not code, browser failures patch frontend not API.
 
 ---
 
@@ -160,9 +160,10 @@ uv run --project ~/repos/marauders-mischief mar init
 - **v0.5** — phase research v2: hypothesis-driven, 5-section structured output, optional skeptic for L/XL phases, 4-option phase research gate
 - **v0.6** — phase plan v6: author + skeptic at per-phase grain; 10-entry implementation strategy catalogue (incl. 3 AI-native); 3 optional plan sections for AI/agentic phases; 5-option phase plan gate
 - **v0.7** — execute step-decomposition: plan declares build steps; fresh-context execute-step-agent per step; bounded context for the doing stage
-- **v0.8** — `mar update` (with conflict resolution), `mar status`, `mar doctor`
-- **v0.9** — Codex CLI adapter, Cursor adapter
-- **v0.10** — `mar update --auto-check` (optional auto-notify on session start)
+- **v0.8** — multi-kind testing: test-strategist + per-kind runners (unit / eval / agent-flow / browser / perf) dispatched in parallel; target-aware refine
+- **v0.9** — `mar update` (with conflict resolution), `mar status`, `mar doctor`
+- **v0.10** — Codex CLI adapter, Cursor adapter
+- **v0.11** — `mar update --auto-check` (optional auto-notify on session start)
 
 ## License
 
