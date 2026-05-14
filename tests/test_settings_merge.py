@@ -11,19 +11,28 @@ from mar.adapters.claude_code import ClaudeSettingsMerge
 
 @pytest.fixture
 def framework_settings() -> str:
+    """Sample framework settings using Claude Code's actual hook shape.
+
+    Each hook entry wraps a `matcher` + an inner `hooks: [{type, command}]`
+    array. The `_mar` tag lives on the outer wrapper so the merge strategy
+    can identify mar-owned entries to strip on update.
+    """
     return json.dumps(
         {
             "$schema": "https://example.com/schema.json",
             "hooks": {
                 "SessionStart": [
-                    {"_mar": "v0.1.0", "type": "command", "command": "echo start"}
+                    {
+                        "_mar": "0.13.3",
+                        "matcher": "",
+                        "hooks": [{"type": "command", "command": "echo start"}],
+                    }
                 ],
                 "PreToolUse": [
                     {
-                        "_mar": "v0.1.0",
+                        "_mar": "0.13.3",
                         "matcher": "Edit",
-                        "type": "command",
-                        "command": "echo scope",
+                        "hooks": [{"type": "command", "command": "echo scope"}],
                     }
                 ],
             },
@@ -31,11 +40,34 @@ def framework_settings() -> str:
     )
 
 
+def _entry_commands(entry: dict) -> list[str]:
+    """Extract all command strings from a hook entry, regardless of shape.
+
+    Handles both:
+    - new Claude Code shape: `{matcher, hooks: [{type, command}]}` (commands nested)
+    - legacy flat shape: `{type, command}` (command at top level)
+
+    Lets transition tests assert against entries regardless of which shape
+    the upstream produced.
+    """
+    cmds: list[str] = []
+    if "command" in entry:
+        cmds.append(entry["command"])
+    for inner in entry.get("hooks", []):
+        if "command" in inner:
+            cmds.append(inner["command"])
+    return cmds
+
+
 def test_merge_into_empty_settings_yields_framework_only(framework_settings: str) -> None:
     strategy = ClaudeSettingsMerge()
     result = json.loads(strategy.merge(None, framework_settings, context={}))
     assert "_mar" in result["hooks"]["SessionStart"][0]
     assert result["$schema"] == "https://example.com/schema.json"
+    # Framework entry preserves the wrapped Claude-Code shape.
+    entry = result["hooks"]["SessionStart"][0]
+    assert "matcher" in entry
+    assert isinstance(entry["hooks"], list)
 
 
 def test_merge_preserves_user_hooks(framework_settings: str) -> None:
@@ -43,7 +75,10 @@ def test_merge_preserves_user_hooks(framework_settings: str) -> None:
         {
             "hooks": {
                 "SessionStart": [
-                    {"type": "command", "command": "echo user-hook"}
+                    {
+                        "matcher": "",
+                        "hooks": [{"type": "command", "command": "echo user-hook"}],
+                    }
                 ]
             }
         }
@@ -53,7 +88,7 @@ def test_merge_preserves_user_hooks(framework_settings: str) -> None:
 
     session_start = result["hooks"]["SessionStart"]
     assert len(session_start) == 2
-    assert any(h.get("command") == "echo user-hook" for h in session_start)
+    assert any("echo user-hook" in _entry_commands(h) for h in session_start)
     assert any("_mar" in h for h in session_start)
 
 
@@ -72,13 +107,21 @@ def test_merge_preserves_unowned_top_level_keys(framework_settings: str) -> None
 
 
 def test_merge_strips_stale_mar_entries_on_update(framework_settings: str) -> None:
-    """Old mar-tagged entries should be replaced by current framework entries."""
+    """Old mar-tagged entries should be replaced by current framework entries.
+
+    The stale entry uses the legacy flat shape (mar entries shipped this way
+    pre-v0.13.3 — the exact case `mar init` needs to recover from after a
+    user upgrades). The user-added entry uses the correct wrapped shape.
+    """
     existing_with_stale = json.dumps(
         {
             "hooks": {
                 "SessionStart": [
                     {"_mar": "v0.0.5", "type": "command", "command": "echo OLD"},
-                    {"type": "command", "command": "echo user"},
+                    {
+                        "matcher": "",
+                        "hooks": [{"type": "command", "command": "echo user"}],
+                    },
                 ]
             }
         }
@@ -86,16 +129,75 @@ def test_merge_strips_stale_mar_entries_on_update(framework_settings: str) -> No
     strategy = ClaudeSettingsMerge()
     result = json.loads(strategy.merge(existing_with_stale, framework_settings, context={}))
 
-    commands = [h.get("command") for h in result["hooks"]["SessionStart"]]
-    assert "echo OLD" not in commands
-    assert "echo user" in commands
-    assert "echo start" in commands  # fresh mar hook
+    all_commands = [
+        cmd for entry in result["hooks"]["SessionStart"] for cmd in _entry_commands(entry)
+    ]
+    assert "echo OLD" not in all_commands
+    assert "echo user" in all_commands
+    assert "echo start" in all_commands  # fresh mar hook
+
+
+def test_merge_recovers_from_legacy_broken_mar_shape(framework_settings: str) -> None:
+    """The exact transition case: user ran `mar init` pre-v0.13.3 (flat hook
+    shape, wrong $schema), then upgrades to v0.13.3 and re-runs `mar init`.
+
+    Merge must strip the stale mar entries (regardless of their shape) and
+    land fresh framework entries with the correct Claude Code shape.
+    """
+    broken_existing = json.dumps(
+        {
+            "$schema": "https://raw.githubusercontent.com/anthropics/claude-code/main/schemas/settings.json",
+            "hooks": {
+                "SessionStart": [
+                    {"_mar": "v0.1.0", "type": "command", "command": "echo old-start"}
+                ],
+                "PreToolUse": [
+                    {
+                        "_mar": "v0.1.0",
+                        "matcher": "Edit|Write",
+                        "type": "command",
+                        "command": "echo old-scope",
+                    }
+                ],
+            },
+        }
+    )
+    strategy = ClaudeSettingsMerge()
+    result = json.loads(strategy.merge(broken_existing, framework_settings, context={}))
+
+    # Schema is overwritten by framework value.
+    assert result["$schema"] == "https://example.com/schema.json"
+
+    # Stale mar entries gone.
+    all_commands = [
+        cmd
+        for entries in result["hooks"].values()
+        for entry in entries
+        for cmd in _entry_commands(entry)
+    ]
+    assert "echo old-start" not in all_commands
+    assert "echo old-scope" not in all_commands
+
+    # Fresh mar entries have the wrapped shape.
+    for hook_name, entries in result["hooks"].items():
+        assert all("hooks" in e and isinstance(e["hooks"], list) for e in entries), (
+            f"all entries under {hook_name} must use Claude Code's wrapped shape"
+        )
 
 
 def test_merge_is_idempotent(framework_settings: str) -> None:
     strategy = ClaudeSettingsMerge()
     user_settings = json.dumps(
-        {"hooks": {"SessionStart": [{"type": "command", "command": "echo user"}]}}
+        {
+            "hooks": {
+                "SessionStart": [
+                    {
+                        "matcher": "",
+                        "hooks": [{"type": "command", "command": "echo user"}],
+                    }
+                ]
+            }
+        }
     )
 
     first = strategy.merge(user_settings, framework_settings, context={})
@@ -107,7 +209,18 @@ def test_merge_is_idempotent(framework_settings: str) -> None:
 def test_extract_owned_returns_mar_entries_only(framework_settings: str) -> None:
     strategy = ClaudeSettingsMerge()
     merged = strategy.merge(
-        json.dumps({"hooks": {"SessionStart": [{"type": "command", "command": "user"}]}}),
+        json.dumps(
+            {
+                "hooks": {
+                    "SessionStart": [
+                        {
+                            "matcher": "",
+                            "hooks": [{"type": "command", "command": "user"}],
+                        }
+                    ]
+                }
+            }
+        ),
         framework_settings,
         context={},
     )
@@ -123,7 +236,16 @@ def test_extract_owned_returns_mar_entries_only(framework_settings: str) -> None
 def test_extract_owned_returns_none_when_no_mar_entries() -> None:
     strategy = ClaudeSettingsMerge()
     user_only = json.dumps(
-        {"hooks": {"SessionStart": [{"type": "command", "command": "user"}]}}
+        {
+            "hooks": {
+                "SessionStart": [
+                    {
+                        "matcher": "",
+                        "hooks": [{"type": "command", "command": "user"}],
+                    }
+                ]
+            }
+        }
     )
     assert strategy.extract_owned(user_only) is None
 

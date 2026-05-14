@@ -166,7 +166,7 @@ uv run --project ~/repos/marauders-mischief mar init
 
 ## Status
 
-Pre-release. The build loop is hardened end-to-end (v0.5 through v0.13.2). The PR-native flow is live (v0.12). Smoke-test against a throwaway repo before trusting it on real work.
+Pre-release. The build loop is hardened end-to-end (v0.5 through v0.13.3). The PR-native flow is live (v0.12). Smoke-test against a throwaway repo before trusting it on real work.
 
 Each minor release hardens one stage. See the roadmap below or the GitHub Releases page for what landed when.
 
@@ -185,6 +185,7 @@ Shipped:
 - **v0.13** — retrospect redesigned: per-session output, maintainer feedback via chat, no framework-shared file in user repos
 - **v0.13.1** — first-run fix: `/mar:ship` auto-creates the phase branch
 - **v0.13.2** — `CLAUDE.md` template brought up to date (session awareness, files-as-source-of-truth table, safeguards list, post-v12 repo map)
+- **v0.13.3** — critical fix: `.claude/settings.json` hook shape corrected (was being rejected by Claude Code, silently disabling the scope hook)
 
 Next:
 
