@@ -313,26 +313,74 @@ Wait for the wave. Read each runner's `{verdict, failure_count, fix_targets, rep
   ```
   Append `simplify: skipped-due-to-regression (kind=<failing-kind>)` to `phases/<phase-id>/summary.md`. Advance to pre-PR verify. **Do not dispatch refine-agent on simplify's re-test failures** — refine patches forward; the right move is to drop simplify's diff and continue with the pre-simplify state.
 
-#### Verify stage
+#### Verify stage (v11 — route-based dispatch)
 
-Dispatch `verify-agent`:
-- `status: complete` → advance to Stage 5
-- `status: paused` (manual step) → surface, stop
-- `status: replan-needed` → surface, stop
-- `status: fail` → bounce to refine-agent with verification.md as input (2-cycle cap, v10 wrapper)
+Dispatch `verify-agent` with `autonomy_mode` passed in alongside the standard inputs.
 
-When bouncing to refine on verify-fail, apply the v10 refine wrapper:
+Verify (v11) returns a `verdict` plus, on fail, a `routes_present` summary indicating which kinds of failures it found:
+
+- `status: paused` (manual step) → surface, stop.
+- `verdict: pass` → advance to Stage 5.
+- `verdict: fail` → inspect `routes_present` and dispatch accordingly (see below).
+
+##### Routing on verify-fail
+
+The verify-fail handler chooses **one** of three paths based on `routes_present`:
+
+**Path A — only `refine` route present** (all failures fixable by patching `src/**`):
+
+Apply the v10 refine wrapper (same as before; nothing changes here):
 
 1. **Set flag:** `touch sessions/active/<id>/.refine-active`.
 2. **Checkpoint:** `git add -A && git commit -m "chore(refine): checkpoint round=<N> phase=<phase-id> loop=verify"`. Save sha as `<checkpoint_sha>`.
-3. **Save prior failure set:** parse verification.md `## Fails` section into a set of fail-item identifiers (rule/check names).
+3. **Save prior failure set:** parse verification.md `## Failures (consolidated)` into a set of `(section, reason)` tuples.
 4. **Dispatch refine-agent** with sources=[verification_path], round=N.
 5. **Clear flag:** `rm sessions/active/<id>/.refine-active`.
 6. Handle refine return (replan-needed → surface and stop; complete → continue).
 7. **Re-dispatch verify-agent.**
-8. **Compare** new verification.md fail items to prior. Any new item → regression → `git reset --hard <checkpoint_sha>~1` → fire `refine-regression-wall hit` (loop=verify) → stop.
+8. **Compare** new verification.md failures to prior. Any new `(section, reason)` not in prior → regression → `git reset --hard <checkpoint_sha>~1` → fire `refine-regression-wall hit` (loop=verify) → stop.
 
-If verify reports `fail` after refine cycles exhausted (no regression, but stuck), pause with `{reason: stuck, recommend: replan}`.
+Cap: **2 refine cycles** in the verify loop.
+
+If 2 cycles exhausted with verdict still `fail` (no regression, but stuck): pause with `{reason: stuck, recommend: replan}`. Surface to user.
+
+**Path B — any `replan` route present** (scope violation, declared test not built, plan-quality issue, deviation scope-creep, etc.):
+
+Refine cannot fix these. Do not dispatch refine. Instead:
+
+- Fire `verify-escalation hit` safeguard.
+- Surface to user:
+  ```
+  [session: <id> | phase: <phase-id> | verify-escalation hit (route=replan)]
+  verify-agent found <N> failures that require plan-level intervention (not patchable by refine).
+  <list each failure with section, reason, what_missing, evidence>
+  Recommended:
+    /mar:iterate plan "<note>"          — adjust plan and rebuild
+    /mar:revise research "<note>"       — back up further if research missed context
+    /mar:replan                         — discard plan and start over
+  ```
+- Update `session.md`: `status: stuck-verify-replan`. Stop.
+
+**Path C — any `user` route present** (unresolved `[QUESTION]` in autonomous mode, unchecked manual steps):
+
+Refine cannot fix these either; they need human action. Do not dispatch refine. Instead:
+
+- Fire `verify-escalation hit` safeguard.
+- Surface to user:
+  ```
+  [session: <id> | phase: <phase-id> | verify-escalation hit (route=user)]
+  verify-agent found <N> failures that require user action.
+  <list each failure with section, reason, quoted item>
+  Resolve the items above (answer questions in plan, complete manual steps, ...), then:
+    /mar:continue ship                  — re-enter at verify
+  ```
+- Update `session.md`: `status: stuck-verify-user`. Stop.
+
+**Mixed routes:** if both `replan` and `user` are present, Path C takes precedence (human action must come first). If both `refine` and `replan`/`user`, the non-refine routes take precedence (don't waste a refine cycle when escalation is required regardless).
+
+##### Why route-based dispatch matters
+
+In autonomous mode, the old "verify-fail → refine" path could spin a refine cycle on something refine can't fix (e.g., a declared test that was never built — now hook-blocked under v10). The route classification lets the orchestrator escalate immediately when refine isn't the right consumer, instead of waiting for refine to escalate via `replan-needed`.
 
 ## Step 3 — Stage 5: review-agent + tester-agent (parallel, iterative)
 
@@ -483,7 +531,8 @@ These pause regardless of autonomy:
 - **execute-step-wall hit** (v7) — a single step's internal iteration cap (3) was exhausted. Surfaces step number + failed verify command output.
 - **Review-wall** (Stage 5 review cap exhausted)
 - **Tester-fail-cap** (Stage 5 tester cap exhausted)
-- **refine-regression-wall hit** (v10) — a refine round introduced a failure that was not present before refine ran. Orchestrator reverts to the pre-refine checkpoint and surfaces the regression details. Fires in any of the three refine loops (build, Stage 5 review, Stage 5 tester).
+- **refine-regression-wall hit** (v10) — a refine round introduced a failure that was not present before refine ran. Orchestrator reverts to the pre-refine checkpoint and surfaces the regression details. Fires in any of the four refine loops (build, verify, Stage 5 review, Stage 5 tester).
+- **verify-escalation hit** (v11) — verify-agent returned failures that route to `replan` or `user` (not refinable). Orchestrator does NOT dispatch refine; instead it surfaces the escalation with the failure details so the user (or, in autonomous mode, this safeguard) takes plan-level or human action.
 - Unresolved `[QUESTION]` on plan in autonomous mode
 - Secret-file write attempt
 - `derive-issue-body.py` failure (if iterate-plan happens mid-ship)

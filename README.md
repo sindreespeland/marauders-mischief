@@ -6,7 +6,7 @@ A versioned, harness-agnostic development framework for AI-native software engin
 
 Built for Claude Code today; designed to support Codex CLI and Cursor in future releases.
 
-**Status:** Pre-release. v0.10.0 hardens `refine-agent` against silent contract weakening and silent codebase degradation. Refine now cannot write to contract surfaces (`tests/**`, fixture data, snapshot baselines, `evals/**`) — the PreToolUse scope hook enforces the block during refine dispatches via a per-session `.refine-active` flag the orchestrator manages. If a fix would require changing a protected surface, refine returns `replan-needed` with a citation (Test matrix row, runner output, or scenario name) and the user — or, in autonomous mode, a new safeguard — decides whether the contract should change. The orchestrator also makes a checkpoint commit before every refine dispatch (build loop, verify loop, both Stage 5 loops); if the post-refine consumer reports a failure that wasn't there before refine ran, the checkpoint is reverted (`git reset --hard`) and the new `refine-regression-wall hit` safeguard fires. Both safeguards fire in every autonomy mode, including `autonomous`.
+**Status:** Pre-release. v0.11.0 hardens `verify-agent`. Verify is the pre-PR adherence gate — it confirms the build loop produced what the plan promised. Previously every verify-fail bounced to refine-agent; under v0.10's protected surfaces, some failures (a declared test that was never built, a scope violation, an unchecked manual step) can't actually be fixed by refine. v0.11 has verify classify each failure with a `route`: `refine` (missing production code, existing path), `replan` (scope drift, declared test not built, plan unverifiable — escalate immediately), or `user` (unresolved `[QUESTION]` in autonomous mode, unchecked manual step — needs human action). The orchestrator dispatches by route: pure-refine sets bounce to refine as before; any non-refine route fires the new `verify-escalation hit` safeguard instead of burning a refine cycle. Verify also runs 5 mechanical pre-checks via Bash before any reasoning (diff vs scope, `[QUESTION]` count, manual-step boxes, deviations triage, plan-quality preconditions) and requires structured-format evidence for every adherence claim — prose-only "looks good" no longer counts. Effort `medium` → `high`.
 
 ---
 
@@ -163,9 +163,10 @@ uv run --project ~/repos/marauders-mischief mar init
 - **v0.8** — multi-kind testing: test-strategist + per-kind runners (unit / eval / agent-flow / browser / perf) dispatched in parallel; target-aware refine
 - **v0.9** — simplify hardened: author+skeptic, dynamic conventions from CLAUDE.md, targeted re-test, revert-on-regression
 - **v0.10** — refine hardened: protected surfaces (tests/fixtures/snapshots/evals) + checkpoint-and-revert on regression across all four refine loops
-- **v0.11** — `mar update` (with conflict resolution), `mar status`, `mar doctor`
-- **v0.12** — Codex CLI adapter, Cursor adapter
-- **v0.13** — `mar update --auto-check` (optional auto-notify on session start)
+- **v0.11** — verify hardened: route-based failure classification (refine/replan/user), mechanical pre-checks, structured evidence
+- **v0.12** — `mar update` (with conflict resolution), `mar status`, `mar doctor`
+- **v0.13** — Codex CLI adapter, Cursor adapter
+- **v0.14** — `mar update --auto-check` (optional auto-notify on session start)
 
 ## License
 
