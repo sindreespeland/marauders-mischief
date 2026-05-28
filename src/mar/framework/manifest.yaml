@@ -77,6 +77,8 @@ files:
   - { source: commands/program-start.md,    target: .claude/commands/mar/program-start.md,    class: framework }
   - { source: commands/program-list.md,     target: .claude/commands/mar/program-list.md,     class: framework }
   - { source: commands/program-status.md,   target: .claude/commands/mar/program-status.md,   class: framework }
+  - { source: commands/program-reground.md, target: .claude/commands/mar/program-reground.md, class: framework }
+  - { source: commands/program-graduate.md, target: .claude/commands/mar/program-graduate.md, class: framework }
 
   # ============================================================
   # Framework: memory pipeline (separate uv-managed project)

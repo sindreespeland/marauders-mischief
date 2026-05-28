@@ -4,7 +4,10 @@ description: Pass a gate (research | meta-plan | issue-scaffolding | plan | inte
 
 Pass a gate. Arguments: `$ARGUMENTS` (gate name).
 
-Valid gates: `research`, `meta-research`, `meta-plan`, `issue-scaffolding`, `plan`, `integrate`.
+Valid gates: `research`, `meta-research`, `meta-plan`, `issue-scaffolding`, `plan`, `integrate`, `graduate`.
+
+`graduate` is program-level (not session-level) — see its action below; it
+resolves a program, not the current session.
 
 Each gate is **3-way** in v2/v3: approve (this command) / iterate (`/mar:iterate <gate> "<direction>"`) / reject (`/mar:reject <gate>`).
 
@@ -112,6 +115,24 @@ If the phase has no `pr:` frontmatter (pre-v12 session, or service_type=`scratch
 #### Autonomous mode
 
 Autonomous skips the user-facing writeback approval (no writebacks proposed) and runs steps 3–8 inline. Same hard-blocks. Same `gh-pr-failure hit` semantics.
+
+### graduate (program-level — promote spine → `.brain/`)
+
+This gate is **not** session-scoped. Do NOT run `current-session.sh`. Instead:
+
+1. Resolve the target program: the active program under
+   `sessions/programs/active/*/` that has a `graduation.md` preview (written by
+   `/mar:program-graduate` Step 4). If zero or more than one, require an explicit
+   id: `/mar:approve graduate <id>`. Error if no preview exists ("Run
+   /mar:program-graduate first.").
+2. Execute `/mar:program-graduate` **Step 5** (apply + archive): apply the
+   composed `.brain/` writes (refuse gitignored targets), `mv` the spine to
+   `sessions/programs/archive/<id>/`, close the tracking issue (hard-block on
+   `gh` failure).
+3. **Human-gated in every mode** — graduation writes `.brain/`. There is no
+   autonomous path here; if invoked from an autonomous context, still require the
+   human (the preview must have been shown).
+4. Report per `/mar:program-graduate` Step 5.4.
 
 ## Rules
 
