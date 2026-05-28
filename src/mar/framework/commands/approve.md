@@ -68,6 +68,10 @@ The user has reviewed the latest `briefing-N.md` and is approving the meta-resea
 
 1. Read INTEGRATION.md. It carries the composed commit message and (non-autonomous only) the proposed `.brain/` writebacks. integrate-agent does NOT merge — `/mar:approve integrate` does.
 2. For each proposed `.brain/` writeback, ask the user per-entry (via AskUserQuestion) — accept / reject / edit. Apply accepted entries per CLAUDE.md writeback protocol. (Autonomous sessions never produce writebacks, so this step is no-op for them.)
+2s. **Spine writebacks (program-linked sessions only — `program:` set).** Parse the `## Spine writebacks` section of INTEGRATION.md. Decide now, apply after the merge (Step 9s):
+   - `[integration-state]`, `[decisions]`: in interactive/normal/streamlined, show and confirm (batchable). In autonomous, auto-accept.
+   - `[contract]`, `[upward-divergence]`: **human-gated in every mode.** In interactive/normal/streamlined, AskUserQuestion per item — **absorb** (bump contract version, flip dependents to `needs-reverify`, generate reconciliation tasks), **refactor** (queue a dedicated reconciliation slice), or **reject**. In **autonomous**, do NOT decide — fire the **`contract-drift hit`** safeguard, pause, and surface the items for the human. (This is the single highest-blast-radius decision in the framework; never auto.)
+   - Record the accepted set; nothing is written to the spine yet.
 3. Read the phase's `pr` number from `phases/<current_phase>/plan.md` frontmatter. This was populated at Stage 2.2 by `create-phase-pr.sh`. If `pr:` is missing (older session that pre-dates v12, or scratch-service session without a PR), fall back to the legacy local-commit path described in §Legacy fallback below.
 4. **Pre-flight the merge:**
    ```bash
@@ -89,7 +93,16 @@ The user has reviewed the latest `briefing-N.md` and is approving the meta-resea
    ```
    Alternatively, use `--body "<inlined body>"` if shell heredoc is cleaner. Hard-block on failure → `gh-pr-failure hit`.
 7. Update `session.md`: `status: integrated`. Update the phase's `plan.md` frontmatter `pr_state: merged`.
-8. Offer to archive: "Session integrated. PR #<pr> squash-merged. Archive now with /mar:session-archive?"
+9s. **Apply spine writebacks (program-linked only)** — the accepted set from Step 2s. Now that the code is on the integration branch, write the spine to match:
+   - `integration-state.md`: set the slice's subsystem(s) to `isolated`/`verified`; for each absorbed `[contract]`, flip its dependents to `needs-reverify` and append reconciliation tasks.
+   - `decisions.md`: append accepted ADR entries (append-only; reversals add a new entry + flip the old `status`).
+   - `contracts/<seam>.md`: apply ratifications / version bumps; recompute dependents (code-derived primary — grep the contract's symbols/imports — declared list as the hint).
+   - Update each touched spine file's `last_activity`.
+
+   **Two implementation forks — flagged, not yet decided (need the maintainer + a dogfood):**
+   - **Commit mechanism.** The spine lives at `sessions/programs/active/<id>/`. Per design §10 the spine belongs on the **integration branch**, written *after* the squash-merge — i.e. a dedicated `program(spine): update from slice <id>` commit straight to `main`. That bypasses the branch→PR→review flow (defensible because the human already gated it at Step 2s), but it's a real departure. Alternative: fold spine writes into the PR branch before merge (keeps one PR, but then the spine rides a feature branch, which §10 warns against for parallelism). **v1 sequential: commit-to-integration-branch after merge. Revisit when worktrees land.**
+   - **Scope hook.** `check-scope.py` fences edits to the session's `plan.md` `## Scope`, which won't include the spine path — so an Edit/Write to the spine here would be blocked. Either (a) the orchestrator applies spine writes through a dedicated script (Bash, not gated), or (b) `check-scope.py` gets a carve-out allowing the orchestrator to write the *linked program's* spine during approve-integrate. **Companion change required before this path runs for real; not implemented in this slice.**
+8. Offer to archive: "Session integrated. PR #<pr> squash-merged.<if spine applied: ` Spine updated: <n> writebacks.`> Archive now with /mar:session-archive?"
 
 #### Legacy fallback (no PR exists for this phase)
 

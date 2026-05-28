@@ -77,6 +77,43 @@ For each proposed entry, include:
 
 If nothing is worth adding, say so: "No `.brain/` writebacks proposed — session was implementation only, no new knowledge."
 
+## Spine writebacks (program-linked sessions only)
+
+When session.md has `program: <id>` (not `none`), this slice's learning must flow
+**up into the spine**, or the program goes stale. This is distinct from `.brain/`
+writeback: `.brain/` is the graduation sink (never written mid-build); the spine
+is the live memory of the active program.
+
+Read the spine (`sessions/programs/active/<id>/`: `charter.md`,
+`contracts/*.md`, `integration-state.md`) and `program-context.md`. Propose, in
+a `## Spine writebacks` section of INTEGRATION.md, four kinds — each tagged with
+its autonomy class so the approve step knows what may auto-apply:
+
+1. **`[integration-state]` (may auto)** — which subsystem(s) this slice built or
+   wired, and their new status: `isolated` (built, not yet end-to-end) or
+   `verified` (integrated, passing the skeleton's end-to-end test + the NFR bar).
+2. **`[decisions]` (may auto)** — ADR entries to append to `decisions.md` for
+   real decisions this slice made (one canonical home; don't duplicate a `.brain/`
+   proposal here — the spine is the live home until graduation).
+3. **`[contract]` (HUMAN-GATED, even autonomous)** — any seam contract this slice
+   proved (`draft → ratified`) or changed (needs a version bump). A contract every
+   future slice trusts; a wrong auto-absorb corrupts the whole app. Flag each with
+   the proposed status/version and the dependents it would flip to `needs-reverify`.
+4. **`[upward-divergence]` (HUMAN-GATED, even autonomous)** — anywhere the built
+   code diverged from an injected contract or charter decision (§6.2 upward
+   propagation). State what the charter said, what the slice did, and why. This is
+   the charter *evolving* as a first-class event — never a silent local pick.
+
+If the slice touched no spine facts: "No spine writebacks — slice stayed within
+existing ratified contracts." Even then, propose the `[integration-state]` flip
+if the slice moved a subsystem to `verified`.
+
+**Autonomy note:** unlike `.brain/` (never written in autonomous), spine
+`[integration-state]` and `[decisions]` writebacks **do** auto-apply in
+autonomous mode — the spine must stay live across unattended slices. But
+`[contract]` and `[upward-divergence]` stay human-gated in every mode; in
+autonomous they trip the `contract-drift hit` safeguard and pause.
+
 ## Rules
 
 - Do NOT run `git commit`, `git push`, or any `gh` PR command. `/mar:approve integrate` performs the squash merge via `gh pr merge --squash` using your commit message.
