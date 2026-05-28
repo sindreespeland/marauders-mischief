@@ -1,0 +1,19 @@
+---
+program: {{PROGRAM_ID}}
+created: {{CREATED}}
+last_activity: {{CREATED}}
+---
+
+# Open questions
+
+Unresolved questions the build will answer. Each is **owned by the slice-session
+that will resolve it** — that's what keeps a question from floating forever. When
+a question is answered, move the answer into the right canonical home (a decision,
+a contract, the charter) and strike the question here.
+
+| # | Question | Owned by (slice) | Blocking? | Status |
+|---|---|---|---|---|
+| Q001 | <the question> | <slice name, or "unassigned"> | <yes/no> | open |
+
+<!-- Blocking questions in autonomous/yolo mode pause or queue per the autonomy
+matrix. Non-blocking ones ride along and get answered when their slice runs. -->

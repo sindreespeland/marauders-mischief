@@ -1,0 +1,29 @@
+---
+program: {{PROGRAM_ID}}
+created: {{CREATED}}
+last_activity: {{CREATED}}
+---
+
+# Integration state
+
+Per-subsystem assembly + verification status. The continuous-integration
+heartbeat: because slices are vertical (thicken the skeleton), the whole app
+stays working after every slice. This table is updated automatically on slice
+archive and integration-verification; a contract version bump flips dependents
+to `needs-reverify` (backward propagation).
+
+Status values:
+- `isolated` — built but not yet wired into the end-to-end thread
+- `verified` — integrated and passing the skeleton's end-to-end test + the NFR bar
+- `needs-reverify` — a contract it depends on changed; un-verified until reconciled
+
+| Subsystem | Status | Last verified | Notes / open reconciliation |
+|---|---|---|---|
+| <name> | isolated | — | — |
+
+## Reconciliation tasks
+
+<Generated when a contract bump flips a dependent to needs-reverify. Each is a
+work item folded into the current slice or a dedicated reconciliation slice.>
+
+- [ ] <subsystem> — reconcile against `contracts/<seam>.md` v<N> — owner: <slice>

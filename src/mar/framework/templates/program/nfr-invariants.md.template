@@ -1,0 +1,33 @@
+---
+program: {{PROGRAM_ID}}
+created: {{CREATED}}
+last_activity: {{CREATED}}
+---
+
+# Production-ready bar — NFR invariants
+
+The cross-cutting rules **every slice inherits**. A slice can satisfy its
+contract locally and still violate these — that's the failure mode this file
+exists to stop. The walking skeleton **instantiates** these (it's the reference
+implementation); integration-verification **checks** against them after every
+merge.
+
+Each invariant is a one-line rule + how it's verified. Keep it to what this app
+actually needs — the skeptic prunes speculative bars the same way it prunes
+gold-plating.
+
+## Invariants
+
+| # | Invariant | Applies to | Verified by |
+|---|---|---|---|
+| 1 | <e.g. every external call has a timeout + bounded retry> | <all subsystems / specific> | <test / lint / review check> |
+| 2 | <e.g. every endpoint enforces authz before side effects> | <...> | <...> |
+| 3 | <e.g. structured logging + a trace id on every request path> | <...> | <...> |
+| 4 | <e.g. no secret in code or logs> | <all> | <existing secret-write safeguard + review> |
+| 5 | <e.g. user-facing errors are actionable, never raw stack traces> | <...> | <...> |
+
+## Notes
+
+<Anything a slice author needs to know to MEET the bar — shared middleware, the
+logging helper, the auth pattern the skeleton established. Link to the contract
+or code that is the canonical pattern.>

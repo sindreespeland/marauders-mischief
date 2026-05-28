@@ -1,0 +1,76 @@
+---
+program: {{PROGRAM_ID}}
+seed: {{SEED}}
+status: active
+created: {{CREATED}}
+last_activity: {{CREATED}}
+---
+
+# Charter: {{PROGRAM_NAME}}
+
+The living, high-level memory of this program. Firm on outcome, subsystem map,
+walking skeleton, and the NFR bar. Mostly `draft` on contracts (they harden
+during the build). This file **links** to contracts and decisions — it never
+restates them (one canonical home per fact).
+
+## Read this first
+
+- **Outcome:** <one line — what the finished app does and for whom>
+- **Subsystems:** <comma list of the boxes, e.g. intake, transcription, quote-gen, comms, approval, billing, dashboard>
+- **Walking skeleton:** <one line — the thinnest end-to-end thread that touches every seam>
+- **Production bar:** see `nfr-invariants.md`
+- **Build sequence:** see the living queue below
+- **Open calls for you:** <count — see open-questions.md>
+
+## Outcome
+
+<2-4 sentences. The full intended production app — not an MVP. Who it's for,
+what success looks like, the one thing that makes it defensible (the moat, if
+market-facing).>
+
+## Subsystem map
+
+<Boxes more than arrows. For each subsystem: one line on what it owns. Then the
+seams between them — each seam links to a contract file under contracts/.>
+
+| Subsystem | Owns | Seams (→ contract) |
+|---|---|---|
+| <name> | <responsibility> | <other-subsystem> → `contracts/<seam>.md` |
+
+## Walking skeleton
+
+<The narrow-but-production-grade first thread. Names every seam it exercises.
+This is build-ORDER, not scope reduction — it ships to the full NFR bar, it just
+runs one path. It is the reference implementation later slices copy.>
+
+- Thread: <user does X → subsystem A → seam → subsystem B → result Z>
+- Seams exercised: <list — must be every seam, or note which are deferred and why>
+- Decomposition strategy: `tracer-bullet`
+
+## Build sequence (living queue)
+
+<An ordered INTENTION, not a fixed plan. Slices are planned in detail just-in-time.
+Reframes edit this queue: insert reconciliation slices, reorder. Each entry is a
+slice; mark the skeleton first.>
+
+1. **[skeleton]** <slice name> — <what it ships> — `<subsystems touched>`
+2. <slice name> — <what it ships> — `<subsystems>`
+3. <...>
+
+## Scope (full intended app)
+
+<The complete functionality this program commits to. Generous — nothing real
+gets cut. The skeptic trims gold-plating WITHIN slices; it never cuts from here.
+"Done" = this scope fully built to the NFR bar.>
+
+- <subsystem / capability>
+- <...>
+
+## Index
+
+- Production bar: `nfr-invariants.md`
+- Contracts: `contracts/`
+- Decisions: `decisions.md`
+- Open questions: `open-questions.md`
+- Pending reframes (yolo queue): `pending-reframes.md`
+- Integration state: `integration-state.md`

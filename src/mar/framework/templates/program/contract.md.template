@@ -1,0 +1,44 @@
+---
+program: {{PROGRAM_ID}}
+contract: {{CONTRACT_NAME}}
+seam: {{SEAM}}
+status: draft
+version: 1
+created: {{CREATED}}
+last_activity: {{CREATED}}
+---
+
+# Contract: {{CONTRACT_NAME}}
+
+One cross-subsystem seam. The **synchronization primitive** of the program:
+two slices may run in parallel only if neither mutates a contract the other
+depends on, and the shared contract is `ratified`. The scope hook fences files;
+this fences meaning.
+
+Status values: `draft` (seeded at birth, still soft) | `ratified` (proven by a
+slice, depended on) | `deprecated` (being removed — see decisions.md for why).
+
+## The seam
+
+- **Producer:** <subsystem that provides this>
+- **Consumer(s):** <subsystem(s) that depend on this>
+- **What crosses:** <the interface — data shape, call, event, file format. Be
+  concrete enough that a fresh slice can build to it without re-deriving it.>
+
+## Interface
+
+<The actual contract. Types / endpoints / message schema / invariants. This is
+the canonical home — the charter links here, it does not restate this.>
+
+## Dependents
+
+<Computed primarily from code (grep the symbols/imports below); this declared
+list is the HINT that catches what grep misses. On a version bump, every
+dependent flips to needs-reverify in integration-state.md.>
+
+- Symbols/imports to grep: `<symbol>`, `<module path>`
+- Declared dependents: <subsystem / slice, or none yet>
+
+## Version history
+
+- **v1** ({{CREATED}}) — seeded at birth (draft). <one line on what it covers>
