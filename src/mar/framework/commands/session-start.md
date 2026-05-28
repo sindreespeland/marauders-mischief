@@ -6,15 +6,42 @@ You are starting a new development session. The goal is: $ARGUMENTS
 
 ## Step 0 — Parse optional flags out of $ARGUMENTS
 
-Before treating $ARGUMENTS as the goal, parse two optional flags from anywhere in the string:
+Before treating $ARGUMENTS as the goal, parse three optional flags from anywhere in the string:
 
 - `--kind <value>` — pre-selects the Kind answer (Step 1, Question 2). Valid values: `greenfield`, `new-feature`, `refactor`, `bug`, `infra-ops`. If invalid, error and stop.
 - `--roles <comma-list>` — overrides the role roster derived from `kind`. Comma-separated names from: `product`, `domain`, `prior-art`, `ux`, `ops`, `skeptic`. Must include at least `skeptic` (skeptic always runs). Unknown role names error out.
+- `--program <id>` — links this session to a program (the 4th tier). The session becomes a **slice-session** of that program. See Step 0p.
 
 After parsing, strip the flag and its value from $ARGUMENTS. Treat whatever remains as the goal text.
 
 If `--kind` was passed: skip Question 2 in Step 1; use the passed value.
 If `--roles` was passed: skip the kind→roles mapping and use the passed list.
+If `--program` was passed: run Step 0p before Step 1; it adjusts several defaults.
+
+## Step 0p — Program linkage (only when `--program <id>` was passed)
+
+A slice-session reads the program's spine and builds against it. The spine is
+the externalized memory; this session is one fresh, amnesiac-but-sharp slice.
+
+1. **Validate.** The dir `sessions/programs/active/<id>/` must exist and contain
+   `charter.md`. If not, error: "No active program `<id>`. See `/mar:program-list`."
+2. **Detect whether this is the walking skeleton slice.** Scan `sessions/active/*/`
+   and `sessions/archive/*/` for any session whose `program:` frontmatter equals
+   `<id>`. If none exists, **this is the skeleton slice** (first, single,
+   sequential). Otherwise it's a thickening slice.
+3. **Adjust defaults (the charter already did the heavy decomposition):**
+   - **Roster is trimmed.** Do NOT use the full kind→roles roster — the charter
+     already holds product/domain/prior-art/ux context. Default roster for a
+     program-linked slice: `domain, skeptic` (the spine is injected as grounding
+     instead of re-researched). The user may still widen via `--roles` for
+     genuinely new territory the charter doesn't cover.
+   - **Size defaults smaller.** Most slices are S/M — the program owns the big
+     decomposition. Still ask Question 1, but recommend S/M and note the skeleton
+     may warrant L if it spans many seams.
+   - **Skeleton slice → strategy `tracer-bullet`.** Record this so Stage 2c's
+     strategist defaults to it (see plan.md program grounding).
+   - **Kind defaults `greenfield`** for the skeleton; thickening slices default
+     `new-feature`. The user can override.
 
 ## Step 1 — Collect configuration via AskUserQuestion
 
@@ -54,6 +81,11 @@ After Question 2 (or from `--kind` in Step 0), compute the roster used at Stage 
 | `infra-ops` | `domain, ops, prior-art, skeptic` |
 
 If `--roles` was passed in Step 0, use that list verbatim instead.
+
+If `--program` was passed (and not `--roles`), use the **trimmed program roster**
+from Step 0p (`domain, skeptic` by default) — not the kind→roles mapping. The
+spine is injected as grounding, so re-researching settled territory is waste
+(and risks F3: re-deciding what the charter already decided).
 
 Skeptic is mandatory in every roster — if a `--roles` override omits it, append `skeptic` automatically and log a one-line note to the session timeline.
 
@@ -115,10 +147,24 @@ Store the reply verbatim for use in Step 4 (substituted as `{{DESCRIPTION}}`).
    - `{{AUTONOMY}}` — from Question 4
    - `{{STARTED}}` — current timestamp ISO8601
    - `{{DESCRIPTION}}` — the paragraph from Step 2
+   - `{{PROGRAM}}` — the program id from `--program`, or `none` if unlinked
 
    Write to `sessions/active/<session-id>/session.md`.
 5. Create `phases/` subdir.
-6. Run `bash ops/workflow/scripts/set-session.sh <session-id>` to write the per-window pointer (keyed by `$CLAUDE_CODE_SSE_PORT`). Lets parallel CC windows each drive their own session.
+6. **Program grounding (only when `--program` was passed) — the read-path.**
+   Materialize `sessions/active/<session-id>/program-context.md` from the spine,
+   so this fresh slice is grounded without re-deriving. Include:
+   - The charter's `## Read this first` (outcome, subsystems, skeleton, build sequence)
+   - `nfr-invariants.md` in full (the production bar this slice must meet)
+   - The contracts this slice touches. Start (prototype, §13/§16 of the design):
+     inject the contracts for the seams this slice's subsystems own/consume per
+     the charter subsystem map. If unclear, inject all `ratified` contracts +
+     any `draft` contract the build sequence ties to this slice.
+   - A one-line note: "These are DECIDED inputs to build consistent with — not to
+     relitigate. If you must diverge, that's an upward spine-change proposal
+     (surfaced at planning), not a silent local choice." (F3-safe framing.)
+   Also append to the session timeline: `<ts> linked to program <id> (skeleton slice | thickening slice)`.
+7. Run `bash ops/workflow/scripts/set-session.sh <session-id>` to write the per-window pointer (keyed by `$CLAUDE_CODE_SSE_PORT`). Lets parallel CC windows each drive their own session.
 
 ## Step 4 — Report
 
@@ -130,9 +176,14 @@ Session created: <session-id>
   roles: <comma-list> (Stage 2a roster — L/XL only)
   guidance: <mode>
   autonomy: <interactive|normal|streamlined|autonomous>
+  program: <id> (<skeleton slice | thickening slice>)   ← only if --program
 
 Next: /mar:plan
 ```
+
+When linked to a program, also print: "Grounded from spine: program-context.md
+(charter + NFR bar + <K> contracts). Meta-research will run only for territory
+the charter doesn't already cover."
 
 Do not proceed past `/mar:session-start`. The user runs `/mar:plan` next.
 

@@ -28,10 +28,10 @@ Read, but do not modify:
   halt dependent work).
 - `decisions.md` — count `active` / `superseded` / `reversed`.
 
-Cross-reference slice progress from the build sequence vs which slices have run
-(scan `sessions/active/*/` and `sessions/archive/*/` for sessions linked to this
-program once `--program` linkage exists; until then, report from the queue +
-integration-state).
+Cross-reference slice progress: scan `sessions/active/*/session.md` and
+`sessions/archive/*/session.md` for `program: <id>` to find this program's
+slice-sessions. Map them onto the charter build queue (which are done, which is
+in flight, which is next) and combine with `integration-state.md`.
 
 ## Step 3 — Report
 

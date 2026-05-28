@@ -6,6 +6,7 @@ kind: {{KIND}}
 roles: {{ROLES}}
 guidance: {{GUIDANCE}}
 autonomy: {{AUTONOMY}}
+program: {{PROGRAM}}
 status: planning
 current_phase: null
 current_stage: meta-research
