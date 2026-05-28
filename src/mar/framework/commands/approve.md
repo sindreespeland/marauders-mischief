@@ -93,15 +93,13 @@ The user has reviewed the latest `briefing-N.md` and is approving the meta-resea
    ```
    Alternatively, use `--body "<inlined body>"` if shell heredoc is cleaner. Hard-block on failure → `gh-pr-failure hit`.
 7. Update `session.md`: `status: integrated`. Update the phase's `plan.md` frontmatter `pr_state: merged`.
-9s. **Apply spine writebacks (program-linked only)** — the accepted set from Step 2s. Now that the code is on the integration branch, write the spine to match:
+9s. **Apply spine writebacks (program-linked only)** — the accepted set from Step 2s. Now that the code is on the integration branch, write the spine to match. **First `touch sessions/active/<id>/.spine-writeback-active`** (this is what lets these writes through `check-scope.py`, which otherwise holds the spine read-only — mirrors the refine-active pattern); **remove it when done** (even on error). Then:
    - `integration-state.md`: set the slice's subsystem(s) to `isolated`/`verified`; for each absorbed `[contract]`, flip its dependents to `needs-reverify` and append reconciliation tasks.
    - `decisions.md`: append accepted ADR entries (append-only; reversals add a new entry + flip the old `status`).
    - `contracts/<seam>.md`: apply ratifications / version bumps; recompute dependents (code-derived primary — grep the contract's symbols/imports — declared list as the hint).
    - Update each touched spine file's `last_activity`.
 
-   **Two implementation forks — flagged, not yet decided (need the maintainer + a dogfood):**
-   - **Commit mechanism.** The spine lives at `sessions/programs/active/<id>/`. Per design §10 the spine belongs on the **integration branch**, written *after* the squash-merge — i.e. a dedicated `program(spine): update from slice <id>` commit straight to `main`. That bypasses the branch→PR→review flow (defensible because the human already gated it at Step 2s), but it's a real departure. Alternative: fold spine writes into the PR branch before merge (keeps one PR, but then the spine rides a feature branch, which §10 warns against for parallelism). **v1 sequential: commit-to-integration-branch after merge. Revisit when worktrees land.**
-   - **Scope hook.** `check-scope.py` fences edits to the session's `plan.md` `## Scope`, which won't include the spine path — so an Edit/Write to the spine here would be blocked. Either (a) the orchestrator applies spine writes through a dedicated script (Bash, not gated), or (b) `check-scope.py` gets a carve-out allowing the orchestrator to write the *linked program's* spine during approve-integrate. **Companion change required before this path runs for real; not implemented in this slice.**
+   **Commit mechanism (v1 decision; revisit at worktrees).** The spine belongs on the **integration branch** (design §10), so apply these writes *after* the squash-merge as a dedicated `program(spine): update from slice <id>` commit straight to `main`. The human already gated the contents at Step 2s, so this doesn't skip review of the *decision* — only of the file write. When worktrees/parallelism land, this serializes via the merge queue. (The scope-hook fork is resolved: the spine sits under `sessions/**` so writes already work; `check-scope.py` now holds it read-only except under the `.spine-writeback-active` flag set above.)
 8. Offer to archive: "Session integrated. PR #<pr> squash-merged.<if spine applied: ` Spine updated: <n> writebacks.`> Archive now with /mar:session-archive?"
 
 #### Legacy fallback (no PR exists for this phase)

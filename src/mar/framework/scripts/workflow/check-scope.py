@@ -75,6 +75,15 @@ ALWAYS_ALLOW = [
     "sessions/**",
 ]
 
+# The program spine is the highest-blast-radius surface in the framework: a
+# wrong write corrupts a fact (a ratified contract, a decision) that every
+# future slice trusts. Per the program-tier design, phases are READ-ONLY on the
+# spine — only the integrate writeback step writes it, after the orchestrator
+# flags `.spine-writeback-active` (mirrors the refine-active pattern). This glob
+# is checked BEFORE ALWAYS_ALLOW so it carves the spine out of the blanket
+# `sessions/**` allow. Birth/graduate (no active session) fall open.
+SPINE_GLOB = "sessions/programs/active/**"
+
 # Protected surfaces during refine dispatch (v10).
 #
 # refine-agent patches code in response to test/verify/review/tester failures.
@@ -277,6 +286,35 @@ def main() -> None:
     rel = target_rel_path(tool_input)
     if rel is None:
         emit_allow()
+
+    # Spine protection (checked before ALWAYS_ALLOW, which would otherwise allow
+    # it via `sessions/**`). The spine is read-only except during the integrate
+    # writeback, which sets `.spine-writeback-active`. Fail-open when there's no
+    # active/enforced session (birth, graduate, orphaned).
+    if glob_match(rel, SPINE_GLOB):
+        sid = resolve_session_id()
+        if not sid:
+            emit_allow()
+        sdir = SESSIONS_DIR / sid
+        smd = sdir / "session.md"
+        if not smd.exists():
+            emit_allow()
+        try:
+            stext = smd.read_text()
+        except OSError:
+            emit_allow()
+        if is_session_inactive(stext) or is_session_stale(stext):
+            emit_allow()
+        if (sdir / ".spine-writeback-active").exists():
+            emit_allow()
+        emit_deny(
+            f"Spine is read-only outside the integrate writeback: '{rel}'. "
+            f"Phases never write the program spine — a wrong write corrupts a "
+            f"ratified fact every future slice trusts. Spine changes flow up as "
+            f"writeback proposals at /mar:approve integrate (contract changes "
+            f"stay human-gated). Return the proposed change to the caller; do "
+            f"not edit the spine directly."
+        )
 
     for pattern in ALWAYS_ALLOW:
         if glob_match(rel, pattern):
