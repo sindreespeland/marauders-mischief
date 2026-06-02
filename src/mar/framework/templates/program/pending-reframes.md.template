@@ -1,0 +1,25 @@
+---
+program: {{PROGRAM_ID}}
+created: {{CREATED}}
+last_activity: {{CREATED}}
+---
+
+# Pending reframes (yolo queue)
+
+In `autonomous-program` (yolo) mode the build does not block on a reframe that
+needs a human call (Scale 2-4). It parks the affected slice, logs the proposed
+reframe here, and continues with other buildable slices. You batch-clear this
+queue at a milestone (a mini `/mar:program-respar`).
+
+Each entry is timestamped. Batch-clear processes them **in order**; a later
+reframe may mark an earlier one `superseded` before either is applied (same
+discipline as decisions.md).
+
+Status values: `queued` | `applied` | `superseded` | `rejected`.
+
+| # | When | Scale | Proposed change | Parked slice | Blast radius | Status |
+|---|---|---|---|---|---|---|
+| R001 | <ts> | <2/3/4> | <what the agent wants to change and why> | <slice id> | <local / foundational> | queued |
+
+<!-- foundational (touches the skeleton/core seam) → dependent work HALTS until
+you clear it. local → only the parked slice waits; the build flows around it. -->

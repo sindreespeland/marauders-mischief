@@ -4,7 +4,10 @@ description: Pass a gate (research | meta-plan | issue-scaffolding | plan | inte
 
 Pass a gate. Arguments: `$ARGUMENTS` (gate name).
 
-Valid gates: `research`, `meta-research`, `meta-plan`, `issue-scaffolding`, `plan`, `integrate`.
+Valid gates: `research`, `meta-research`, `meta-plan`, `issue-scaffolding`, `plan`, `integrate`, `graduate`.
+
+`graduate` is program-level (not session-level) — see its action below; it
+resolves a program, not the current session.
 
 Each gate is **3-way** in v2/v3: approve (this command) / iterate (`/mar:iterate <gate> "<direction>"`) / reject (`/mar:reject <gate>`).
 
@@ -68,6 +71,10 @@ The user has reviewed the latest `briefing-N.md` and is approving the meta-resea
 
 1. Read INTEGRATION.md. It carries the composed commit message and (non-autonomous only) the proposed `.brain/` writebacks. integrate-agent does NOT merge — `/mar:approve integrate` does.
 2. For each proposed `.brain/` writeback, ask the user per-entry (via AskUserQuestion) — accept / reject / edit. Apply accepted entries per CLAUDE.md writeback protocol. (Autonomous sessions never produce writebacks, so this step is no-op for them.)
+2s. **Spine writebacks (program-linked sessions only — `program:` set).** Parse the `## Spine writebacks` section of INTEGRATION.md. Decide now, apply after the merge (Step 9s):
+   - `[integration-state]`, `[decisions]`: in interactive/normal/streamlined, show and confirm (batchable). In autonomous, auto-accept.
+   - `[contract]`, `[upward-divergence]`: **human-gated in every mode.** In interactive/normal/streamlined, AskUserQuestion per item — **absorb** (bump contract version, flip dependents to `needs-reverify`, generate reconciliation tasks), **refactor** (queue a dedicated reconciliation slice), or **reject**. In **autonomous**, do NOT decide — fire the **`contract-drift hit`** safeguard, pause, and surface the items for the human. (This is the single highest-blast-radius decision in the framework; never auto.)
+   - Record the accepted set; nothing is written to the spine yet.
 3. Read the phase's `pr` number from `phases/<current_phase>/plan.md` frontmatter. This was populated at Stage 2.2 by `create-phase-pr.sh`. If `pr:` is missing (older session that pre-dates v12, or scratch-service session without a PR), fall back to the legacy local-commit path described in §Legacy fallback below.
 4. **Pre-flight the merge:**
    ```bash
@@ -89,7 +96,14 @@ The user has reviewed the latest `briefing-N.md` and is approving the meta-resea
    ```
    Alternatively, use `--body "<inlined body>"` if shell heredoc is cleaner. Hard-block on failure → `gh-pr-failure hit`.
 7. Update `session.md`: `status: integrated`. Update the phase's `plan.md` frontmatter `pr_state: merged`.
-8. Offer to archive: "Session integrated. PR #<pr> squash-merged. Archive now with /mar:session-archive?"
+9s. **Apply spine writebacks (program-linked only)** — the accepted set from Step 2s. Now that the code is on the integration branch, write the spine to match. **First `touch sessions/active/<id>/.spine-writeback-active`** (this is what lets these writes through `check-scope.py`, which otherwise holds the spine read-only — mirrors the refine-active pattern); **remove it when done** (even on error). Then:
+   - `integration-state.md`: set the slice's subsystem(s) to `isolated`/`verified`; for each absorbed `[contract]`, flip its dependents to `needs-reverify` and append reconciliation tasks.
+   - `decisions.md`: append accepted ADR entries (append-only; reversals add a new entry + flip the old `status`).
+   - `contracts/<seam>.md`: apply ratifications / version bumps; recompute dependents (code-derived primary — grep the contract's symbols/imports — declared list as the hint).
+   - Update each touched spine file's `last_activity`.
+
+   **Commit mechanism (v1 decision; revisit at worktrees).** The spine belongs on the **integration branch** (design §10), so apply these writes *after* the squash-merge as a dedicated `program(spine): update from slice <id>` commit straight to `main`. The human already gated the contents at Step 2s, so this doesn't skip review of the *decision* — only of the file write. When worktrees/parallelism land, this serializes via the merge queue. (The scope-hook fork is resolved: the spine sits under `sessions/**` so writes already work; `check-scope.py` now holds it read-only except under the `.spine-writeback-active` flag set above.)
+8. Offer to archive: "Session integrated. PR #<pr> squash-merged.<if spine applied: ` Spine updated: <n> writebacks.`> Archive now with /mar:session-archive?"
 
 #### Legacy fallback (no PR exists for this phase)
 
@@ -101,6 +115,24 @@ If the phase has no `pr:` frontmatter (pre-v12 session, or service_type=`scratch
 #### Autonomous mode
 
 Autonomous skips the user-facing writeback approval (no writebacks proposed) and runs steps 3–8 inline. Same hard-blocks. Same `gh-pr-failure hit` semantics.
+
+### graduate (program-level — promote spine → `.brain/`)
+
+This gate is **not** session-scoped. Do NOT run `current-session.sh`. Instead:
+
+1. Resolve the target program: the active program under
+   `sessions/programs/active/*/` that has a `graduation.md` preview (written by
+   `/mar:program-graduate` Step 4). If zero or more than one, require an explicit
+   id: `/mar:approve graduate <id>`. Error if no preview exists ("Run
+   /mar:program-graduate first.").
+2. Execute `/mar:program-graduate` **Step 5** (apply + archive): apply the
+   composed `.brain/` writes (refuse gitignored targets), `mv` the spine to
+   `sessions/programs/archive/<id>/`, close the tracking issue (hard-block on
+   `gh` failure).
+3. **Human-gated in every mode** — graduation writes `.brain/`. There is no
+   autonomous path here; if invoked from an autonomous context, still require the
+   human (the preview must have been shown).
+4. Report per `/mar:program-graduate` Step 5.4.
 
 ## Rules
 

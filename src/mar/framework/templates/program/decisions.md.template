@@ -1,0 +1,29 @@
+---
+program: {{PROGRAM_ID}}
+created: {{CREATED}}
+last_activity: {{CREATED}}
+---
+
+# Decisions log (append-only ADR)
+
+Append-only. Never edit a past entry — supersede it with a new one and flip the
+old entry's `status`. This is what stops a fresh slice six sessions later from
+helpfully re-adding something you deliberately killed: a `reversed` decision
+carries its *why*.
+
+Status values: `active` | `superseded` | `reversed`.
+
+---
+
+## D001 — <decision title>
+
+- **Status:** active
+- **Date:** {{CREATED}}
+- **Decision:** <what was decided, one or two sentences>
+- **Rationale:** <why — defensible from charter / contracts / a slice's learning>
+- **Supersedes:** <D-number, or none>
+- **Source:** <birth | slice <id> | program-respar>
+
+<!-- Append new decisions below. To reverse one, add a new entry whose Rationale
+explains why, and set the old entry's Status to `reversed` (and edit only that
+one status field). -->

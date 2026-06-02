@@ -20,6 +20,41 @@ Run `bash ops/workflow/scripts/current-session.sh` to resolve the session id. If
 
 Read `sessions/active/<id>/session.md`.
 
+## Step 1p — Program grounding (only when `program:` is set and not `none`)
+
+When the session is a slice of a program, the spine is its memory. Two effects:
+
+1. **Inject, don't re-derive.** Read `sessions/active/<id>/program-context.md`
+   (materialized at session-start from the spine: charter `## Read this first` +
+   `nfr-invariants.md` + the contracts this slice touches). Concatenate it into
+   `pre_research_direction` for **every** research dispatch below (meta-research
+   wave agents AND phase research), prefixed with: "PROGRAM SPINE (decided
+   inputs — build consistent with these; do NOT relitigate. If you must diverge,
+   say so explicitly as a proposed spine change — it becomes an upward
+   spine-change proposal at the gate, not a silent local pick)." This is the F3
+   defense: convergences/decisions are inputs to build against, surfaced as
+   divergence proposals if wrong — never inherited as rubber-stamps and never
+   silently re-decided.
+
+2. **Trim meta-research to new territory.** The trimmed roster (set at
+   session-start, default `domain, skeptic`) already narrows the wave. Run
+   meta-research only when the charter genuinely doesn't cover this slice's
+   territory; otherwise a fresh slice re-deriving settled substrate is the waste
+   this tier exists to kill. For most thickening slices (S/M) this means skipping
+   straight to 2c with the spine as grounding.
+
+3. **Skeleton slice → `tracer-bullet`.** If session-start recorded this as the
+   skeleton slice, the Stage 2a/2c strategist defaults to `tracer-bullet` (the
+   skeleton is the thinnest end-to-end thread; §5 of the design). Pass
+   `strategy_hint: tracer-bullet` to the strategist.
+
+4. **Divergence detection (upward propagation, §6.2).** When an authored plan
+   contradicts an injected contract or charter decision, do NOT absorb it
+   silently. Surface it at the plan gate as a **spine-change proposal**
+   (human-gated even in autonomous — contract changes are the highest-blast-radius
+   decision). Note it in the gate summary; the actual spine write happens via a
+   later slice's writeback / `/mar:program-respar`, not here.
+
 ## Step 2 — Decide which sub-stage is current
 
 Based on `size` and the artifacts on disk:
@@ -228,6 +263,7 @@ Stage 2a has an internal state machine — strategist proposes a decomposition s
 
 Dispatch `meta-plan-strategist-agent` via Task:
 - inputs: `session_id`, `goal`, `kind` (from session.md), `size`, `synthesis_path` = `sessions/active/<id>/meta-research/synthesis.md`
+- if program-linked (Step 1p): also pass `program_context_path` = `program-context.md` and, for the skeleton slice, `strategy_hint: tracer-bullet`
 - output: `sessions/active/<id>/meta-plan-strategy.md`
 
 Verify the file exists and contains a strategy name from the catalogue (`tracer-bullet` | `risk-first` | `value-first` | `user-journey` | `integration-by-integration` | `spike-then-build`). On parse failure, halt.

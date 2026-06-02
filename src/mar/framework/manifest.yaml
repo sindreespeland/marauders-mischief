@@ -23,6 +23,7 @@ files:
   - { source: agents/ux-research-agent.md,                target: .claude/agents/ux-research-agent.md,                class: framework }
   - { source: agents/ops-research-agent.md,               target: .claude/agents/ops-research-agent.md,               class: framework }
   - { source: agents/skeptic-research-agent.md,           target: .claude/agents/skeptic-research-agent.md,           class: framework }
+  - { source: agents/visionary-research-agent.md,         target: .claude/agents/visionary-research-agent.md,         class: framework }
   - { source: agents/meta-research-orchestrator-agent.md, target: .claude/agents/meta-research-orchestrator-agent.md, class: framework }
   - { source: agents/meta-plan-strategist-agent.md,       target: .claude/agents/meta-plan-strategist-agent.md,       class: framework }
   - { source: agents/meta-plan-author-agent.md,           target: .claude/agents/meta-plan-author-agent.md,           class: framework }
@@ -69,6 +70,15 @@ files:
   - { source: commands/idea-promote.md,     target: .claude/commands/mar/idea-promote.md,     class: framework }
   - { source: commands/idea-status.md,      target: .claude/commands/mar/idea-status.md,      class: framework }
   - { source: commands/review-proposals.md, target: .claude/commands/mar/review-proposals.md, class: framework }
+
+  # ============================================================
+  # Framework: program tier (/mar:program-*) — 4th level above session
+  # ============================================================
+  - { source: commands/program-start.md,    target: .claude/commands/mar/program-start.md,    class: framework }
+  - { source: commands/program-list.md,     target: .claude/commands/mar/program-list.md,     class: framework }
+  - { source: commands/program-status.md,   target: .claude/commands/mar/program-status.md,   class: framework }
+  - { source: commands/program-reground.md, target: .claude/commands/mar/program-reground.md, class: framework }
+  - { source: commands/program-graduate.md, target: .claude/commands/mar/program-graduate.md, class: framework }
 
   # ============================================================
   # Framework: memory pipeline (separate uv-managed project)
@@ -127,6 +137,17 @@ files:
   - { source: templates/workflow/integration.md.template,      target: ops/workflow/templates/integration.md.template,      class: framework }
 
   - { source: schemas/workflow-spec.md, target: ops/workflow/README.md, class: framework }
+
+  # ============================================================
+  # Framework: program-tier spine templates (materialized by /mar:program-start)
+  # ============================================================
+  - { source: templates/program/charter.md.template,           target: ops/workflow/templates/program/charter.md.template,           class: framework }
+  - { source: templates/program/nfr-invariants.md.template,     target: ops/workflow/templates/program/nfr-invariants.md.template,     class: framework }
+  - { source: templates/program/decisions.md.template,          target: ops/workflow/templates/program/decisions.md.template,          class: framework }
+  - { source: templates/program/open-questions.md.template,     target: ops/workflow/templates/program/open-questions.md.template,     class: framework }
+  - { source: templates/program/pending-reframes.md.template,   target: ops/workflow/templates/program/pending-reframes.md.template,   class: framework }
+  - { source: templates/program/integration-state.md.template,  target: ops/workflow/templates/program/integration-state.md.template,  class: framework }
+  - { source: templates/program/contract.md.template,           target: ops/workflow/templates/program/contract.md.template,           class: framework }
 
   # ============================================================
   # Framework: idea machinery
