@@ -41,3 +41,6 @@ coverage.xml
 
 # OS
 Thumbs.db
+
+# Scratch / working notes (not shipped)
+temp/
