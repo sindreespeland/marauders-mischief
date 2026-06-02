@@ -11,7 +11,7 @@ from __future__ import annotations
 import json
 import subprocess
 import sys
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 from mar.install import init_repo
@@ -21,7 +21,7 @@ HOOK_REL = "ops/workflow/scripts/check-scope.py"
 
 def _setup_repo(tmp_path: Path) -> Path:
     init_repo(tmp_path, adapter_name="claude", project_name="testproj")
-    now = datetime.now(timezone.utc).astimezone().isoformat()
+    now = datetime.now(UTC).astimezone().isoformat()
     sdir = tmp_path / "sessions/active/s1"
     sdir.mkdir(parents=True, exist_ok=True)
     (sdir / "session.md").write_text(
