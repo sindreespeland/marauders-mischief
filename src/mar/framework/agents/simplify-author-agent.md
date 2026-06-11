@@ -14,8 +14,8 @@ tools:
   - Grep
   - Glob
   - Bash
-model: claude-opus-4-7
-effort: high
+model: claude-opus-4-8
+effort: medium
 ---
 
 # Simplify Author Agent (v9)

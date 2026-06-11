@@ -13,8 +13,8 @@ tools:
   - WebFetch
   - Write
   - Bash
-model: claude-opus-4-7
-effort: high
+model: claude-opus-4-8
+effort: medium
 ---
 
 # Domain-research Agent

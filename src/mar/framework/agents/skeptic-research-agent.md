@@ -9,8 +9,8 @@ tools:
   - Read
   - Glob
   - Write
-model: claude-opus-4-7
-effort: high
+model: claude-opus-4-8
+effort: xhigh
 ---
 
 # Skeptic-research Agent

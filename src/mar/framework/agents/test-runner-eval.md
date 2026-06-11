@@ -13,8 +13,8 @@ tools:
   - Write
   - Glob
   - Grep
-model: claude-opus-4-7
-effort: high
+model: claude-opus-4-8
+effort: medium
 ---
 
 # Test Runner — Eval (LLM behavior tests)
