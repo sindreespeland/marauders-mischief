@@ -8,8 +8,8 @@ description: >
 tools:
   - Read
   - Write
-model: claude-opus-4-7
-effort: high
+model: claude-fable-5
+effort: xhigh
 ---
 
 # Meta-plan Strategist Agent
