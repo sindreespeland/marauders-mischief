@@ -9,8 +9,8 @@ description: >
 tools:
   - Read
   - Write
-model: claude-opus-4-7
-effort: xhigh
+model: claude-fable-5
+effort: max
 ---
 
 # Meta-plan Skeptic Agent
