@@ -10,8 +10,8 @@ tools:
   - Grep
   - Glob
   - Write
-model: claude-opus-4-7
-effort: high
+model: claude-opus-4-8
+effort: medium
 ---
 
 # Ops-research Agent

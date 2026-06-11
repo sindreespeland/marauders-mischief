@@ -11,8 +11,8 @@ tools:
   - Write
   - Glob
   - Grep
-model: claude-opus-4-7
-effort: medium
+model: claude-opus-4-8
+effort: low
 ---
 
 # Test Runner — Unit (deterministic command-line tests)

@@ -13,8 +13,8 @@ tools:
   - Grep
   - Bash
   - Write
-model: claude-opus-4-7
-effort: xhigh
+model: claude-opus-4-8
+effort: high
 ---
 
 # Test Strategist Agent (v8)

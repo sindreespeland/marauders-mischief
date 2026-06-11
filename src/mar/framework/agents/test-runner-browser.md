@@ -12,8 +12,8 @@ tools:
   - Write
   - Glob
   - Grep
-model: claude-opus-4-7
-effort: high
+model: claude-opus-4-8
+effort: low
 ---
 
 # Test Runner — Browser (UI end-to-end + visual regression)

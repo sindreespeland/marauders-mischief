@@ -15,8 +15,8 @@ tools:
   - Glob
   - Bash
   - Write
-model: claude-opus-4-7
-effort: high
+model: claude-opus-4-8
+effort: medium
 ---
 
 # Verify Agent (v11 — routed)
