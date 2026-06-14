@@ -123,17 +123,9 @@ sessions/archive/<id>/       Archived sessions (immutable, plus retrospect.md if
 
 ## Model requirements
 
-Most subagents run on **Claude Opus 4.8**. The apex planning + build agents
-(`meta-plan-strategist`, `meta-plan-author`, `meta-plan-skeptic`,
-`phase-plan-author`, `execute-step`) and the program-birth architecture spar run
-on **Claude Fable 5** — the highest-leverage reasoning, where errors compound
-irreversibly.
-
-> ⚠️ **Fable 5 requires 30-day data retention** — it returns `400` under
-> zero-data-retention (ZDR). If your org is ZDR, those agents will fail. Either
-> enable 30-day retention, or downgrade the five agents above to
-> `model: claude-opus-4-8` in `.claude/agents/` (planning/build quality drops,
-> but everything keeps working).
+All subagents run on **Claude Opus 4.8**, with `effort` tuned per role (the
+apex planning + build agents run at `xhigh`/`max`, mechanical runners at
+`low`/`medium`). You need Opus 4.8 access for the harness to work.
 
 ## Commit Convention
 

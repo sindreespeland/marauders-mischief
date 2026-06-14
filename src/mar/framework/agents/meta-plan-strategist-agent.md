@@ -8,7 +8,7 @@ description: >
 tools:
   - Read
   - Write
-model: claude-fable-5
+model: claude-opus-4-8
 effort: xhigh
 ---
 
