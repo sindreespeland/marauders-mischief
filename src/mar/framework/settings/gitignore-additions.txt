@@ -19,6 +19,10 @@ knowledge/
 # Session in-progress artifacts
 sessions/active/*/phases/*/progress.md
 
+# Per-tree session pointer — must stay untracked so each git worktree carries
+# its own (one active session per working tree).
+.claude/.current-session
+
 # Project-scope credentials (verified-by-presence only; never committed)
 .env
 

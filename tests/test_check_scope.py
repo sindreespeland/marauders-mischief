@@ -83,6 +83,32 @@ def test_ordinary_session_write_allowed(tmp_path: Path) -> None:
     assert result is None  # ALWAYS_ALLOW
 
 
+def test_resolves_via_current_session_pointer(tmp_path: Path) -> None:
+    """With no MAR_SESSION_ID, the hook resolves the active session from the
+    per-tree `.claude/.current-session` pointer — no CLAUDE_CODE_SSE_PORT, no
+    per-window pointer dir. A spine write then denies, proving resolution worked."""
+    repo = _setup_repo(tmp_path)
+    (repo / ".claude").mkdir(exist_ok=True)
+    (repo / ".claude/.current-session").write_text("s1")
+    payload = {
+        "tool_name": "Write",
+        "tool_input": {
+            "file_path": str(repo / "sessions/programs/active/maraudr/charter.md")
+        },
+    }
+    proc = subprocess.run(
+        [sys.executable, str(repo / HOOK_REL)],
+        input=json.dumps(payload),
+        capture_output=True,
+        text=True,
+        env={"PATH": ""},  # no MAR_SESSION_ID — must resolve via the pointer file
+    )
+    out = proc.stdout.strip()
+    result = json.loads(out) if out else None
+    assert _is_deny(result)
+    assert "read-only" in result["hookSpecificOutput"]["permissionDecisionReason"]
+
+
 def test_spine_write_fails_open_when_no_session(tmp_path: Path) -> None:
     repo = _setup_repo(tmp_path)
     payload = {

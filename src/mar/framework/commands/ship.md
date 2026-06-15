@@ -10,7 +10,7 @@ Every refine dispatch in this orchestrator — the build loop after test-fail, t
 
 For each refine dispatch:
 
-1. **Set the refine flag.** Create `sessions/active/<id>/.refine-active` (empty file). This activates `check-scope.py`'s protected-surface block — tests, fixtures, snapshots, and eval data are denied to writes during refine. The flag is per-session, not per-phase, because the hook resolves the active session via the per-window pointer.
+1. **Set the refine flag.** Create `sessions/active/<id>/.refine-active` (empty file). This activates `check-scope.py`'s protected-surface block — tests, fixtures, snapshots, and eval data are denied to writes during refine. The flag is per-session, not per-phase, because the hook resolves the active session via this tree's session pointer.
 2. **Make a checkpoint commit** before refine edits:
    ```bash
    git add -A && git commit -m "chore(refine): checkpoint round=<N> phase=<phase-id> loop=<build|review|tester>"

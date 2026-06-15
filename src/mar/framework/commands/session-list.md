@@ -29,6 +29,6 @@ Glob `sessions/archive/*/session.md`. Read frontmatter. Sort by `last_activity` 
 
 ## Pointer
 
-Run `bash ops/workflow/scripts/current-session.sh`. On success, show "Current pointer (this window): <id>". On failure, show "No current session pointer in this window." Also list any other per-window pointers (`ls .claude/sessions/pointer-*`) as "Other windows: <count>" so the user sees parallel sessions in sibling CC windows.
+Run `bash ops/workflow/scripts/current-session.sh`. On success, show "Active session (this working tree): <id>". On failure, show "No active session in this working tree." One active session per tree — parallel sessions live in separate git worktrees, each with its own pointer, so there is nothing else to list here.
 
 Keep output compact. Skim-friendly, not verbose.

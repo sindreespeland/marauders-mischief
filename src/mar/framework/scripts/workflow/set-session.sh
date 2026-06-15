@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
-# Set the current session id for this Claude Code window.
+# Set the current session id for this working tree.
 #
-# Writes the per-window pointer file `.claude/sessions/pointer-<CLAUDE_CODE_SSE_PORT>`.
-# Also updates legacy `.claude/.current-session` only if no other per-window
-# pointer exists (keeps legacy consumers working while a single session is active).
+# Writes the per-tree pointer file `.claude/.current-session`. One active session
+# per working tree (enforced at /mar:session-start), so a single per-tree pointer
+# is all that's needed — parallel sessions live in separate git worktrees, each
+# with its own gitignored pointer.
 #
 # Usage: set-session.sh <session-id>
-# Usage: set-session.sh --clear        (removes the per-window pointer only)
+# Usage: set-session.sh --clear        (removes the pointer)
 
 set -euo pipefail
 
@@ -15,33 +16,13 @@ repo_root() {
 }
 
 ROOT="$(repo_root)"
-SESSIONS_DIR="$ROOT/.claude/sessions"
-mkdir -p "$SESSIONS_DIR"
+POINTER="$ROOT/.claude/.current-session"
+mkdir -p "$ROOT/.claude"
 
 if [[ "${1:-}" == "--clear" ]]; then
-  if [[ -n "${CLAUDE_CODE_SSE_PORT:-}" ]]; then
-    rm -f "$SESSIONS_DIR/pointer-$CLAUDE_CODE_SSE_PORT"
-  fi
-  # If no per-window pointers remain, also clear legacy
-  if ! ls "$SESSIONS_DIR"/pointer-* >/dev/null 2>&1; then
-    rm -f "$ROOT/.claude/.current-session"
-  fi
+  rm -f "$POINTER"
   exit 0
 fi
 
 SESSION_ID="${1:?usage: set-session.sh <session-id> | --clear}"
-
-if [[ -z "${CLAUDE_CODE_SSE_PORT:-}" ]]; then
-  echo "warning: CLAUDE_CODE_SSE_PORT not set; falling back to legacy pointer only (no per-window isolation)" >&2
-  printf "%s" "$SESSION_ID" > "$ROOT/.claude/.current-session"
-  exit 0
-fi
-
-printf "%s" "$SESSION_ID" > "$SESSIONS_DIR/pointer-$CLAUDE_CODE_SSE_PORT"
-
-# Mirror to legacy pointer only when there are no other per-window pointers
-# (single active window — safe for legacy consumers).
-OTHER=$(ls "$SESSIONS_DIR"/pointer-* 2>/dev/null | grep -v "pointer-$CLAUDE_CODE_SSE_PORT$" || true)
-if [[ -z "$OTHER" ]]; then
-  printf "%s" "$SESSION_ID" > "$ROOT/.claude/.current-session"
-fi
+printf "%s" "$SESSION_ID" > "$POINTER"

@@ -36,6 +36,25 @@ If **no session**:
 - For non-trivial new work, run `/mar:session-start "<one-line goal>"` instead of free-form coding. The framework's value (planning, peer review, contract enforcement, autonomous safeguards) requires a session.
 - Tiny edits — typos, config tweaks, comment fixes, anything under ~30 min — can skip the framework. Just edit and commit.
 
+### One active session per working tree
+
+A working tree holds **at most one active session**. `/mar:session-start` refuses
+to open a second active session while one is already live in this tree — two
+sessions in one checkout share a single git index and would corrupt each other's
+branches and commits.
+
+To run sessions **in parallel**, give each its own git worktree:
+
+```bash
+git worktree add ../<branch> -b <branch>   # a fresh checkout = a fresh lane
+cd ../<branch>
+/mar:session-start "<goal>"
+```
+
+Each worktree carries its own gitignored `.claude/.current-session` pointer, so
+lanes never collide. To start a different session in *this* tree instead, finish
+or `/mar:stop` the active one first.
+
 ## Files are the source of truth
 
 Every workflow stage writes a `.md` artifact, and the next stage reads it. **Don't re-derive state from chat** — open the file.

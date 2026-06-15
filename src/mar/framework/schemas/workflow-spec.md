@@ -248,12 +248,20 @@ Every stage = fresh sub-agent invocation via Task tool. No agent inherits anothe
 
 ---
 
-## 10. Multi-project parallelism
+## 10. Parallelism — one active session per working tree
 
-The framework supports multiple Claude Code instances in parallel:
+The unit of session isolation is the **git working tree**, not the editor window.
+A working tree holds **at most one active session** (enforced at
+`/mar:session-start` Step 0.5). Run sessions in parallel by giving each its own
+git worktree — never two active sessions in one checkout, because they share one
+git index and would corrupt each other's branches and commits.
 
-- **Different repos, parallel CC instances** — each repo has its own `sessions/active/`, own `.claude/`, own scope hook, own `$CLAUDE_PROJECT_DIR`. No shared state.
-- **Same repo, multiple CC windows** — per-window pointer at `.claude/sessions/pointer-<CLAUDE_CODE_SSE_PORT>` keys session state by CC instance. `current-session.sh` / `set-session.sh` / `check-scope.py` all resolve via the per-window key.
+- **Different repos / different worktrees** — each has its own `sessions/active/`,
+  own `.claude/`, own scope hook, own `$CLAUDE_PROJECT_DIR`, and its own gitignored
+  `.claude/.current-session` pointer. No shared state; sessions run concurrently.
+- **Same working tree** — one active session at a time. `current-session.sh` /
+  `set-session.sh` / `check-scope.py` resolve the session via `$MAR_SESSION_ID`
+  (explicit override) then the per-tree `.claude/.current-session` pointer.
 
 **Step 2** adds: per-repo `gh` auth handled via the user's normal credential setup.
 
@@ -266,7 +274,7 @@ Sessions run **repo-wide**. The plan's `## Scope` section declares which files a
 - **No session-level "service" binding.** The v0.1–v0.3 service axis was carried over from a different repo setup and was removed in v0.4. Scope fencing happens per phase, via the plan, not per session.
 - **GitHub integration is single-repo.** `create-phase-issues.sh` reads the repo root's `origin` remote and creates issues there. The repo where `mar init` ran is the repo where issues land.
 - **`/mar:session-start` does not** create GitHub repos, set up remotes, or run `gh auth login`. Repo-level setup (git init, `gh auth login`, `git remote add origin`) is the user's responsibility before `/mar:plan` reaches Stage 2b.
-- **Multiple parallel sessions** in the same repo are allowed; each lives in its own `sessions/active/<id>/` directory and is keyed by the per-window `$CLAUDE_CODE_SSE_PORT` pointer.
+- **Parallel sessions** run in separate git worktrees, one active session per tree (see §10). Within a single working tree, `/mar:session-start` refuses to open a second active session while one is live.
 
 ---
 
@@ -292,8 +300,8 @@ ops/workflow/
     phase-summary.md.template
     integration.md.template
   scripts/
-    current-session.sh          # resolves the per-window session pointer
-    set-session.sh              # writes the per-window session pointer
+    current-session.sh          # resolves this tree's session pointer
+    set-session.sh              # writes this tree's session pointer
     check-scope.py              # PreToolUse hook for scope enforcement
     derive-issue-body.py        # plan.md → issue-body.md (canonical → derived view)
 
@@ -352,7 +360,7 @@ sessions/
   archive/<session-id>/         # archived sessions (immutable)
 ```
 
-**Gitignore**: `sessions/active/*/phases/*/progress.md` (noisy), `.claude/sessions/pointer-*`, `.claude/.current-session`.
+**Gitignore**: `sessions/active/*/phases/*/progress.md` (noisy), `.claude/.current-session` (per-tree session pointer — must stay untracked so each worktree carries its own).
 
 ---
 
@@ -396,7 +404,7 @@ After plan regeneration: `derive-issue-body.py` runs automatically. **Hard-block
 - Artifact-as-memory principle — compaction is lossless.
 - Fresh-context verification (now split: pre-PR verify for adherence, review-agent for quality).
 - PreToolUse scope hook (`ops/workflow/scripts/check-scope.py`, using `$CLAUDE_PROJECT_DIR`).
-- Per-window session pointer keyed by `$CLAUDE_CODE_SSE_PORT`.
+- Per-tree session pointer (`.claude/.current-session`), one active session per working tree.
 - Knowledge pipeline (`ops/memory/`) integration at integrate only.
 - `retrospect-agent` (v13: writes per-session `sessions/archive/<id>/retrospect.md`; framework feedback flows to the maintainer via chat-output paste-ready issue bodies, not a shared file).
 

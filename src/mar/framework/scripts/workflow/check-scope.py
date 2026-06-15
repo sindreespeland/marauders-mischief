@@ -27,8 +27,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
-LEGACY_POINTER = ROOT / ".claude" / ".current-session"
-PER_WINDOW_DIR = ROOT / ".claude" / "sessions"
+SESSION_POINTER = ROOT / ".claude" / ".current-session"
 SESSIONS_DIR = ROOT / "sessions" / "active"
 
 # Sessions with no activity in this window are treated as stale and the hook
@@ -45,26 +44,20 @@ def resolve_session_id() -> str | None:
     """Mirror ops/workflow/scripts/current-session.sh resolution order.
 
     1. $MAR_SESSION_ID override
-    2. .claude/sessions/pointer-<CLAUDE_CODE_SSE_PORT> (per-window)
-    3. .claude/.current-session (legacy fallback)
+    2. .claude/.current-session (the per-tree session pointer)
     Returns None when no pointer exists (fail-open caller should allow).
+
+    One active session per working tree (enforced at /mar:session-start), so a
+    single per-tree pointer suffices — parallel sessions run in separate git
+    worktrees, each with its own gitignored pointer.
     """
     override = os.environ.get("MAR_SESSION_ID", "").strip()
     if override:
         return override
 
-    sse_port = os.environ.get("CLAUDE_CODE_SSE_PORT", "").strip()
-    if sse_port:
-        per_window = PER_WINDOW_DIR / f"pointer-{sse_port}"
-        if per_window.exists():
-            try:
-                return per_window.read_text().strip() or None
-            except OSError:
-                pass
-
-    if LEGACY_POINTER.exists():
+    if SESSION_POINTER.exists():
         try:
-            return LEGACY_POINTER.read_text().strip() or None
+            return SESSION_POINTER.read_text().strip() or None
         except OSError:
             pass
 

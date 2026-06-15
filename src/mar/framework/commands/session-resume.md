@@ -20,7 +20,7 @@ Read the session's `session.md`. Extract:
 
 ## Step 3 — Point to session
 
-Run `bash ops/workflow/scripts/set-session.sh <session-id>` to set the per-window pointer.
+Run `bash ops/workflow/scripts/set-session.sh <session-id>` to set this tree's session pointer.
 
 ## Step 4 — Report state and next action
 

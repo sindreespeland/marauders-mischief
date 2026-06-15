@@ -1,16 +1,18 @@
 #!/usr/bin/env bash
-# Resolve the current session id for this Claude Code window.
+# Resolve the current session id for this working tree.
 #
 # Resolution order:
 #   1. $MAR_SESSION_ID env var (explicit override)
-#   2. .claude/sessions/pointer-<CLAUDE_CODE_SSE_PORT> (per-window pointer)
-#   3. .claude/.current-session (legacy single-window fallback)
+#   2. .claude/.current-session (the per-tree session pointer)
+#
+# Invariant: one active session per working tree (enforced at /mar:session-start).
+# Run parallel sessions in separate git worktrees — each tree carries its own
+# gitignored .current-session pointer, so they never collide.
 #
 # Exits 0 with session id on stdout; exits 1 with message on stderr if none found.
 #
 # Used by every workflow slash command (plan, ship, status, approve, reject,
-# continue, integrate, stop, replan, session-resume, session-list, session-archive)
-# to avoid stepping on a parallel window's session.
+# continue, integrate, stop, replan, session-resume, session-list, session-archive).
 
 set -euo pipefail
 
@@ -26,19 +28,10 @@ if [[ -n "${MAR_SESSION_ID:-}" ]]; then
   exit 0
 fi
 
-# 2. per-window pointer keyed by CC SSE port (unique per CC instance)
-if [[ -n "${CLAUDE_CODE_SSE_PORT:-}" ]]; then
-  PTR="$ROOT/.claude/sessions/pointer-$CLAUDE_CODE_SSE_PORT"
-  if [[ -f "$PTR" ]]; then
-    cat "$PTR"
-    exit 0
-  fi
-fi
-
-# 3. legacy fallback — only safe when there's a single active session
-FALLBACK="$ROOT/.claude/.current-session"
-if [[ -f "$FALLBACK" ]]; then
-  cat "$FALLBACK"
+# 2. per-tree session pointer
+POINTER="$ROOT/.claude/.current-session"
+if [[ -f "$POINTER" ]]; then
+  cat "$POINTER"
   exit 0
 fi
 

@@ -43,6 +43,41 @@ the externalized memory; this session is one fresh, amnesiac-but-sharp slice.
    - **Kind defaults `greenfield`** for the skeleton; thickening slices default
      `new-feature`. The user can override.
 
+## Step 0.5 — Precondition: one active session per working tree
+
+A working tree holds **at most one active session**. Parallel sessions run in
+**separate git worktrees**, not in the same checkout — sharing one working tree
+means sharing one git index, so two concurrent `/mar:ship` runs corrupt each
+other's branches and commits. The worktree is the unit of isolation.
+
+Before creating anything, check whether a live session already occupies this tree:
+
+1. Run `bash ops/workflow/scripts/current-session.sh`. If it exits non-zero (no
+   pointer), the tree is free — continue to Step 1.
+2. If it resolves to a session id, read `sessions/active/<id>/session.md` and look
+   at its `status:`. A session counts as **active** when `status:` is
+   `in-progress` or `awaiting-approval` **and** `last_activity:` is within the last
+   2 hours. (Older than 2h, or status `paused` / `complete` / `archived`, means the
+   tree is effectively free — an orphaned/finished session does not block; continue
+   to Step 1.)
+3. If an active session occupies this tree, **refuse and stop** — do not create a
+   second session here:
+
+   ```
+   [session-start: a session is already active in this working tree]
+   Active session: <id> (status: <status>).
+
+   One active session per working tree. To run another session in parallel,
+   create a dedicated lane (its own git worktree) and start the session there:
+
+     git worktree add ../<branch> -b <branch>     # or `cwt <branch>` if available
+     cd ../<branch>
+     /mar:session-start "<goal>"
+
+   To work in *this* tree instead, finish or pause the active session first
+   (/mar:stop pauses it).
+   ```
+
 ## Step 1 — Collect configuration via AskUserQuestion
 
 Do NOT ask via free-text. Use the AskUserQuestion tool with the questions below (batched in parallel where the options are independent).
@@ -135,7 +170,7 @@ Store the reply verbatim for use in Step 4 (substituted as `{{DESCRIPTION}}`).
 ## Step 3 — Create session
 
 1. Compute session id: `YYYY-MM-DD-<goal-slug>` where goal-slug is a 2–4-word kebab from the goal.
-2. If a session with the same id exists under `sessions/active/`, suffix `-2`, `-3`, etc. until the id is unique. (Multiple parallel sessions in the same repo are fine — each lives in its own dir and is keyed by per-window pointer.)
+2. If a session with the same id exists under `sessions/active/`, suffix `-2`, `-3`, etc. until the id is unique. (Sequential sessions over time in one tree, or sessions on other branches, can share the `sessions/active/` namespace — the precondition in Step 0.5 keeps only one *active* at a time per tree.)
 3. Create dir: `sessions/active/<session-id>/`
 4. Read `ops/workflow/templates/session.md.template`. Substitute placeholders:
    - `{{SESSION_ID}}` — computed id
@@ -164,7 +199,7 @@ Store the reply verbatim for use in Step 4 (substituted as `{{DESCRIPTION}}`).
      relitigate. If you must diverge, that's an upward spine-change proposal
      (surfaced at planning), not a silent local choice." (F3-safe framing.)
    Also append to the session timeline: `<ts> linked to program <id> (skeleton slice | thickening slice)`.
-7. Run `bash ops/workflow/scripts/set-session.sh <session-id>` to write the per-window pointer (keyed by `$CLAUDE_CODE_SSE_PORT`). Lets parallel CC windows each drive their own session.
+7. Run `bash ops/workflow/scripts/set-session.sh <session-id>` to write this tree's session pointer (`.claude/.current-session`, gitignored). The pointer is the per-tree lock the Step 0.5 precondition reads.
 
 ## Step 4 — Report
 
@@ -192,5 +227,5 @@ Do not proceed past `/mar:session-start`. The user runs `/mar:plan` next.
 - Do NOT prompt for budget — v2 dropped budget tracking.
 - Sessions run repo-wide. The plan's Scope section + scope hook fences edits to plan-declared paths; no session-level "service" binding.
 - Do NOT create GitHub repos or git submodules. Repo-level setup (git init, gh auth, origin remote) is the user's responsibility.
-- Multiple active sessions in the same repo are allowed — each has its own dir and per-window pointer. Don't refuse to start because another session is active.
+- One active session per working tree (Step 0.5). To run sessions in parallel, each goes in its own git worktree — not two in the same checkout. Refuse to start a second active session in an occupied tree; don't try to juggle two in one working tree.
 - Do NOT refuse `autonomous` mode based on repo state — autonomous mode works against local files in v0.1+, and against the repo's gh origin in v0.4+.
