@@ -107,6 +107,7 @@ files:
   - { source: scripts/workflow/check-credentials.py,   target: ops/workflow/scripts/check-credentials.py,   class: framework }
   - { source: scripts/workflow/check-scope.py,         target: ops/workflow/scripts/check-scope.py,         class: framework }
   - { source: scripts/workflow/derive-issue-body.py,   target: ops/workflow/scripts/derive-issue-body.py,   class: framework }
+  - { source: scripts/workflow/external-review.py,     target: ops/workflow/scripts/external-review.py,     class: framework }
   - { source: scripts/workflow/derive-pr-body.py,      target: ops/workflow/scripts/derive-pr-body.py,      class: framework }
   - { source: scripts/workflow/create-phase-issues.sh, target: ops/workflow/scripts/create-phase-issues.sh, class: framework }
   - { source: scripts/workflow/create-phase-pr.sh,     target: ops/workflow/scripts/create-phase-pr.sh,     class: framework }
