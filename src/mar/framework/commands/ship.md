@@ -455,6 +455,20 @@ Once pre-PR verify passes, dispatch review-agent and tester-agent **in parallel*
 [session: <id> | phase: <phase-id> | stage: verify → review+tester (round 1)]
 ```
 
+### External cross-model review (round 1 only — optional, advisory)
+
+Before the round-1 dispatch, run the optional external reviewer **once per phase**. It is off unless the consumer set `MAR_EXTERNAL_REVIEW=codex` (a runtime env var, togglable any time — not fixed at install). The script self-gates and self-degrades and **always exits 0** — it never fails the phase.
+
+```bash
+python3 ops/workflow/scripts/external-review.py \
+  --session <id> --phase <phase-id> --pr <pr>
+```
+
+- It shells out to Codex (GPT-5.5) **read-only** to review the PR diff independently and, if it ran, writes `phases/<phase-id>/external-review.md` in mar's `[blocker]/[must-fix]/[nit]/[idea]` vocabulary.
+- It prints one status line — `ran (...)` | `off` | `skipped: ...`. **Surface that line verbatim** in the Stage-5 summary (no silent skips).
+- Run it **once**, here at round 1 only. Do NOT re-run it on later refine rounds — its findings persist in the file and are archived after refine consumes them (Step 3a).
+- The findings are **advisory**: they feed refine (Step 3a) but are NOT counted toward the review verdict, the round caps, or the `[blocker]+[must-fix]` regression check. The external pass can never gate the phase or trigger `refine-regression-wall` — it is an additive second opinion, and the native Claude `review-agent` remains the source of truth for the gate.
+
 ### Dispatch (round N)
 
 Read `pr` from `phases/<phase-id>/plan.md` frontmatter (populated at Step 2.2).
@@ -498,6 +512,7 @@ Apply the v10 refine wrapper. Stage 5 has two concurrent failure surfaces (revie
      - review_comments_path (if review request-changes)
      - tester_report_path (if tester fail)
      - user_comments_path (optional — see "User intervention" below)
+     - external_review_path = `phases/<id>/external-review.md` (optional — present only if the round-1 external pass ran). Advisory, treated exactly like user-comments.md: refine fixes what it can, but it is **never** counted toward `prior_review_count` / `new_review_count` or any gate. After refine consumes it, archive it so later rounds don't re-feed it: `mv phases/<id>/external-review.md phases/<id>/external-review.consumed-<ts>.md`.
 5. **Clear flag:** `rm sessions/active/<id>/.refine-active`.
 6. Handle refine return:
    - `replan-needed` → surface, stop. Include `protected_surface_escalation` citation if present.
@@ -568,6 +583,7 @@ Phase <phase-id> Stage 5 clear.
   verify: pass
   review: approve (round <n>, <comments_count_total> comments resolved)
   tester: pass (round <n>, <scenarios_count> scenarios)
+  external (codex): <round-1 status line — "ran (...)", "off", or "skipped: ...">
 
 Next:
   /mar:integrate                            → run integrate-agent (commit story composition + .brain/ writeback proposals)
