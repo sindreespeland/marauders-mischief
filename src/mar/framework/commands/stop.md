@@ -29,4 +29,4 @@ Resume with: /mar:session-resume <id>    (or just /mar:session-resume for most-r
 
 - Preserve all artifacts — do not delete anything.
 - If any agent was mid-flight when /mar:stop was invoked, the next Claude Code invocation should treat its partial outputs as stale and be willing to re-run that stage via /mar:continue.
-- Do not clear the per-window pointer — keep it so /mar:session-resume with no args resolves to this session.
+- Do not clear this tree's session pointer — keep it so /mar:session-resume with no args resolves to this session.

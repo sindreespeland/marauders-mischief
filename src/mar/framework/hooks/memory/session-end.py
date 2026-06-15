@@ -34,8 +34,7 @@ if os.environ.get("CLAUDE_INVOKED_BY"):
 ROOT = Path(__file__).resolve().parent.parent.parent.parent
 MEMORY_DIR = ROOT / "ops" / "memory"
 SCRIPTS_DIR = MEMORY_DIR / "scripts"
-LEGACY_POINTER = ROOT / ".claude" / ".current-session"
-PER_WINDOW_DIR = ROOT / ".claude" / "sessions"
+SESSION_POINTER = ROOT / ".claude" / ".current-session"
 SESSIONS_DIR = ROOT / "sessions" / "active"
 
 ACTIVE_STATUSES = {"in-progress", "awaiting-approval"}
@@ -106,17 +105,9 @@ def resolve_session_id() -> str | None:
     override = os.environ.get("MAR_SESSION_ID", "").strip()
     if override:
         return override
-    sse_port = os.environ.get("CLAUDE_CODE_SSE_PORT", "").strip()
-    if sse_port:
-        per_window = PER_WINDOW_DIR / f"pointer-{sse_port}"
-        if per_window.exists():
-            try:
-                return per_window.read_text().strip() or None
-            except OSError:
-                pass
-    if LEGACY_POINTER.exists():
+    if SESSION_POINTER.exists():
         try:
-            return LEGACY_POINTER.read_text().strip() or None
+            return SESSION_POINTER.read_text().strip() or None
         except OSError:
             pass
     return None

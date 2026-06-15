@@ -26,8 +26,7 @@ KNOWLEDGE_DIR = ROOT / "knowledge"
 DAILY_DIR = ROOT / "ops" / "memory" / "daily"
 INDEX_FILE = KNOWLEDGE_DIR / "index.md"
 BRAIN_DIR = ROOT / ".brain"
-LEGACY_POINTER = ROOT / ".claude" / ".current-session"
-PER_WINDOW_DIR = ROOT / ".claude" / "sessions"
+SESSION_POINTER = ROOT / ".claude" / ".current-session"
 SESSIONS_DIR = ROOT / "sessions" / "active"
 TIMEZONE = "Europe/Oslo"
 
@@ -56,21 +55,13 @@ def get_recent_log() -> str:
 
 
 def resolve_session_id() -> str | None:
-    """Mirror current-session.sh: env var > per-window pointer > legacy."""
+    """Mirror current-session.sh: env var > per-tree pointer."""
     override = os.environ.get("MAR_SESSION_ID", "").strip()
     if override:
         return override
-    sse_port = os.environ.get("CLAUDE_CODE_SSE_PORT", "").strip()
-    if sse_port:
-        per_window = PER_WINDOW_DIR / f"pointer-{sse_port}"
-        if per_window.exists():
-            try:
-                return per_window.read_text().strip() or None
-            except OSError:
-                pass
-    if LEGACY_POINTER.exists():
+    if SESSION_POINTER.exists():
         try:
-            return LEGACY_POINTER.read_text().strip() or None
+            return SESSION_POINTER.read_text().strip() or None
         except OSError:
             pass
     return None

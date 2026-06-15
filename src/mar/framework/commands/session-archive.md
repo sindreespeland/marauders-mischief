@@ -35,7 +35,7 @@ mv sessions/active/<id> sessions/archive/<id>
 
 ## Step 5 — Clean pointer
 
-If the current per-window pointer matches the archived id, clear it: `bash ops/workflow/scripts/set-session.sh --clear`.
+If this tree's session pointer matches the archived id, clear it: `bash ops/workflow/scripts/set-session.sh --clear`.
 
 ## Step 6 — Report
 
