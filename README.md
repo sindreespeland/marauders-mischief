@@ -29,7 +29,7 @@ For every task you give it:
 5. **Refine** — when something fails, the fix goes in the code. Not in the test. A PreToolUse hook physically blocks the agent from writing to `tests/`, fixtures, snapshots, or eval data.
 6. **Simplify** — a cleanup pass. Same author/skeptic pattern. Reverts itself if cleanup regresses anything.
 7. **Verify** — a structured pre-PR adherence check. Classifies failures by who should fix them (refine / replan / user) instead of bouncing everything back to refine.
-8. **Review + Tester** — fresh-context PR review (inline comments on the actual PR) and functional validation (does the feature work for a user?) — in parallel.
+8. **Review + Tester** — fresh-context PR review (inline comments on the actual PR) and functional validation (does the feature work for a user?), in parallel. Optionally a second reviewer from a different model entirely (Codex/GPT) — the surest way to catch what a reviewer trained like your builder would wave straight through.
 9. **Integrate** — squash merge with the commit story you approved in step 2.
 
 Every stage runs as a fresh sub-agent. None of them inherit the running history. The only thing that persists between stages is **files**: `plan.md`, `test-report.md`, `verification.md`. Context-as-files, not context-as-tokens. The plan, not the chat log, is the source of truth.
@@ -57,17 +57,87 @@ Pick how much you want to be in the loop:
 
 All four modes use the same safeguards. Autonomous is allowed to be unattended because the safeguards make it safe to be unattended, not because nobody's looking.
 
+## Programs — when the build is bigger than one session
+
+One session, one task. Fine for a bug or a feature. But a whole app is dozens of sessions over weeks, and every session starts amnesiac — session 12 has no idea what contract session 2 agreed to. That's how greenfield builds rot: each session quietly re-decides settled things, and three weeks in, nothing agrees with anything.
+
+A **program** is the memory that outlives the session. You birth one once with `/mar:program-start` — a visionary and a skeptic argue out the shape of the thing while you call the shots — and it lays down a **spine**: the charter, the invariants you won't trade away, the contracts between the pieces. After that, every session is a **slice**. It reads the spine before it plans, builds against it, and writes back what it learned at integrate. Decisions compound instead of evaporating.
+
+The map stays yours to draw. Births and big pivots are human calls — the agents fill in the territory, they don't redraw it. When the thing stands on its own two feet, `/mar:program-graduate` rolls up the spine and sends it on its way.
+
+Today it runs one slice at a time, in order. The spine is there to keep a long build *honest*, not fast — parallelism across a program comes later.
+
+## Going bigger — mar as a worker in a loop
+
+> **Status: experimental, in testing.** mar runs a task end-to-end today. Bolting an external **driver agent** on top — one that dispatches mar sessions on its own — is a thin connection, because mar already exposes the surface to drive. That connection is what we're testing now, not a big build.
+
+mar finishes a task and stops. Right behavior for a task. But a lot of real work isn't one task — it's "keep going until this is *done*," where done is a moving target a human usually babysits. That's a **goal loop**, and it has five parts. Miss one and you don't have a loop, you have a runaway:
+
+- **Goal** — a definition of done you can check: tests pass, CI green, a judge agent's rubric satisfied.
+- **Worker** — one fresh-context attempt per turn. A bash agent, a `ralph` iteration, or a whole mar session.
+- **Verifier** — deterministic checks first (tests, types, CI), a fresh-context judge for the rest. Never the worker grading its own homework.
+- **State** — lives in files and git between turns. The repo is the memory; each turn starts clean.
+- **Stop** — goal met, max iterations, budget cap, or "ask the human." A loop without a stop condition is a bug, not a feature.
+
+The trick is **dumb driver, smart iterations**: the thing running the loop is a while-loop or a stop-hook — cheap, boring plumbing. The intelligence lives in the worker and the verifier. (Huntley's `ralph` is literally bash. mar's own refine stage is this exact shape one level down: tests are the verifier, and the hook that blocks edits to `tests/` is what stops the worker from cheating the reward.)
+
+**mar is the premium worker.** Where a bash loop throws a raw agent at the problem, you hand a turn to a full mar session — research, plan, build, review, the works — and get an engineered attempt instead of a vibe. And mar is *made of* goal loops: refine, verification, the program tier itself. Loops all the way down.
+
+**Driving it — three rungs of ambition:**
+
+- **`ralph`** — minimal. A bash loop re-running an agent against `PROMPT.md` until it writes `.ralph-done`. Dumb on purpose. Lives in a worktree; skips permission prompts.
+- **`/loop`** (Claude Code) — a standing watchman. Wake on a cadence, walk a checklist, fix the small stuff, spawn a goal loop when there's real work.
+- **A driver agent** — the endgame, and the rung we're testing. An external orchestrator — **Hermes**, **OpenClaw**, or anything that can drive a CLI — connects to mar from outside: it dispatches sessions, reads the program spine for state, and escalates to you only for the calls that are actually yours. mar doesn't grow its own orchestrator; it just has to be *drivable*, and it is.
+
+One rule survives every rung: **contract and charter changes are never autonomous.** A driver earns more rope by explicit promotion, never by drift. Births, kills, and big reframes stay human — by design, possibly forever.
+
+Parallelism comes from **lanes, not from inside a build**: each concurrent task is its own git worktree, running beside the others. The loop above them stays single-minded; the fan-out is structural.
+
+## Requirements
+
+- **Python 3.12+** — the `mar` CLI and the harness scripts require it. (`mar init`
+  will resolve-fail on 3.11 or older.)
+- **[uv](https://docs.astral.sh/uv/)** on your machine — the harness's memory
+  pipeline and hooks run via `uv run`, so uv is needed at *session* time no matter
+  how you install `mar` itself. (`curl -LsSf https://astral.sh/uv/install.sh | sh`)
+- A coding-agent CLI: **[Claude Code](https://claude.com/claude-code)** and/or
+  **[Cursor CLI](https://cursor.com/cli)** (`cursor-agent`).
+- **[`gh`](https://cli.github.com/)** authenticated for your repo (`gh auth login`).
+
 ## Install
 
+`mar` is a one-shot scaffolder — you run it to set a repo up, then rarely again
+(`mar update`). Install it **per-project**, not globally. Pick one:
+
+**uv venv (recommended):**
+
 ```bash
-pipx install marauders-mischief
-# or
-uv tool install marauders-mischief
+cd my-project
+uv venv --python 3.12              # 3.12+ required; uv fetches it if missing
+uv pip install marauders-mischief
+uv run mar --version               # → mar 0.16.0  (only inside this project)
 ```
 
-Prereqs:
-- [Claude Code](https://claude.com/claude-code) installed
-- [`gh`](https://cli.github.com/) authenticated for your repo (`gh auth login`)
+**Ephemeral — nothing installed (uv's tool runner):**
+
+```bash
+uvx --from marauders-mischief mar --version
+```
+
+**Standard venv + pip:**
+
+```bash
+python3.12 -m venv .venv && source .venv/bin/activate
+pip install marauders-mischief
+mar --version
+```
+
+> Installing `mar` globally (`pipx install` / `uv tool install`) works but isn't
+> recommended — it's a scaffolder, not a daemon. To undo a global install:
+> `uv tool uninstall marauders-mischief` (or `pipx uninstall marauders-mischief`).
+
+In the commands below, `mar` means the binary on your activated venv's PATH; on the
+uv-venv route prefix it with `uv run` (e.g. `uv run mar init`).
 
 ## Quickstart
 
@@ -80,12 +150,17 @@ mar init                 # Claude Code (default)
 # mar init --target both # Claude Code AND Cursor CLI (shared spine, both front doors)
 # mar init --target cursor
 
+# Set up the memory pipeline (its own uv project):
+cd ops/memory && uv sync && cd -
+
 # Fill in the two files mar wants you to fill in:
 #   .brain/CONTEXT.md  — what you're building, in plain language
 #   .brain/STATE.md    — where you are right now
+
+git add -A && git commit -m "chore: scaffold mar harness"
 ```
 
-mar installs once and is committed to the repo; git worktrees inherit it (no
+mar installs once and is **committed to the repo**; git worktrees inherit it (no
 re-init per worktree). With `--target both`, choose the harness when you open the
 lane — `claude` or `cursor-agent`. See `docs/cursor-adapter-design.md` for the
 Cursor adapter (incl. the per-agent model map and `--models` profiles).
@@ -94,7 +169,7 @@ Then open Claude Code (or Cursor CLI) and run a session:
 
 ```
 /mar:session-start "fix the auth token refresh bug"
-# picker: size (XS/S/M/L/XL), kind, guidance, autonomy
+# picker: size (S/M/L/XL), kind, guidance, autonomy
 
 /mar:plan
 # → research, plan, plan-skeptic review
@@ -126,8 +201,12 @@ For a tiny task (typo, isolated bug) the loop fits in 5-15 minutes. For a multi-
 | `/mar:status` | Where am I? |
 | `/mar:session-list` | All active and archived sessions |
 | `/mar:retrospect <id>` | Post-archive audit; surfaces framework feedback for the maintainer |
+| `/mar:program-start` | Birth a program: visionary + skeptic spar over the spine, you arbitrate |
+| `/mar:program-graduate` | Retire a program once the app stands on its own |
 
-There are more (idea capture, session resume, between-session machinery). See `.claude/commands/mar/` after install, or the full spec at `ops/workflow/README.md`.
+There are more (idea capture, session resume, the rest of the program tier, between-session machinery). See `.claude/commands/mar/` after install, or the full spec at `ops/workflow/README.md`.
+
+One session per working tree — the harness won't let two run loose in the same checkout and trample each other's git. Want two going at once? Give each its own `git worktree`; they share the spine, not the working directory.
 
 ## What `mar init` writes
 
@@ -142,11 +221,18 @@ your-project/
 │   └── RISKS.md                What could go wrong.
 ├── .claude/
 │   ├── agents/                 ~30 sub-agents (research, plan, execute, review, …)
-│   ├── commands/mar/           20+ slash commands (/mar:*)
+│   ├── commands/mar/           26 slash commands (/mar:*)
 │   └── settings.json           Hooks + permissions. mar manages its own keys.
+├── .cursor/                    Only with --target both / cursor:
+│   ├── hooks.json              Cursor hooks (mar-owned). Reads the same ops/ scripts.
+│   ├── cli.json                Starter CLI permissions (scaffolded — yours after).
+│   └── commands/mar/           The same commands, plain-markdown for Cursor.
 ├── ops/workflow/               Spec, scripts, templates
 └── .mm/lockfile.json           SHA256 of every framework file. `mar update` reads this.
 ```
+
+With `--target both`, Cursor reads `CLAUDE.md` and `.claude/agents/` natively, so
+those aren't duplicated under `.cursor/` — both harnesses share one spine.
 
 Every shipped file falls into one of three classes:
 
@@ -173,7 +259,7 @@ uv run --project ~/repos/marauders-mischief mar init
 
 ## Status
 
-Pre-release. The build loop is hardened end-to-end (v0.5 through v0.13.3). The PR-native flow is live (v0.12). Smoke-test against a throwaway repo before trusting it on real work.
+Pre-release (v0.16.0). The build loop is hardened end-to-end and the PR-native flow is live. The last few releases added the program tier (v0.14), an opt-in second reviewer from a rival model (v0.15), and — newest — a Cursor CLI adapter plus one-session-per-worktree parallelism (v0.16; see `docs/cursor-adapter-design.md`). Smoke-test against a throwaway repo before you trust it on anything you'd miss.
 
 Each minor release hardens one stage. See the roadmap below or the GitHub Releases page for what landed when.
 
@@ -193,13 +279,15 @@ Shipped:
 - **v0.13.1** — first-run fix: `/mar:ship` auto-creates the phase branch
 - **v0.13.2** — `CLAUDE.md` template brought up to date (session awareness, files-as-source-of-truth table, safeguards list, post-v12 repo map)
 - **v0.13.3** — critical fix: `.claude/settings.json` hook shape corrected (was being rejected by Claude Code, silently disabling the scope hook)
+- **v0.14** — program tier: a 4th level above session, a persistent spine for multi-session greenfield builds; all sub-agents baselined to Opus 4.8
+- **v0.15** — opt-in cross-model review: a second reviewer (Codex / GPT-5.5) at Stage 5, advisory, never gating — a different model catches what yours won't
+- **v0.16** — Cursor CLI adapter (dual-install, one shared spine, both front doors); one active session per working tree (parallel sessions live in separate worktrees)
 
 Next:
 
-- **v0.14** — PR-native polish: ready-for-review at Stage 5 verdict-clear, CI as hard merge-block, worktree-per-phase (multi-phase parallelism)
-- **v0.15** — `mar update` (with conflict resolution), `mar status`, `mar doctor`
-- **v0.16** — Cursor CLI adapter (v1: dual-install, `anthropic` model profile, local CLI); Codex CLI adapter
-- **v0.17** — `mar update --auto-check` (optional auto-notify on session start)
+- `mar update` (drift-aware, with conflict resolution), plus the `mar status` / `mar doctor` stubs filled in
+- Cursor v2 — the `best-of-breed` cross-vendor model profile (`.cursor/agents/`) and live-hook verification
+- Codex CLI adapter
 
 ## Contributing
 
