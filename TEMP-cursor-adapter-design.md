@@ -134,47 +134,65 @@ an `archetype→model-id` map (`models.<profile>.yaml`) the adapter stamps mecha
 Note `tester` and the skeptics share the `review`/`test` archetype but differ from the
 mechanical `verify`/runners — encode the per-agent picks above, not just archetype.*
 
-## 4. Adapter + manifest
+## 4. Install model — dual-install (DECIDED)
+
+`mar init --target both` writes **both** `.claude/` and `.cursor/` payloads and they
+are **committed** to the repo (harness = shared dev infrastructure; only runtime
+ephemera is gitignored). The CLI is chosen at **launch** (`claude` vs `cursor-agent`),
+not at install.
+
+**Why dual-install and not `--target` per worktree:** git worktrees inherit every
+*committed* file from their branch. Since the harness is committed, a worktree off
+`main` already has whatever harness files `main` carries — you cannot make "this tree
+Claude, that tree Cursor" without divergent branches. So both harnesses live on `main`,
+every worktree gets both, and you pick the CLI when you open the lane. This also means
+**`mar init` runs once**, not per worktree — a new worktree needs no re-init; the only
+per-tree bits are gitignored runtime (memory `.venv`, `knowledge/`, the
+`.claude/.current-session` pointer from #27), which self-regenerate on first session.
+
+`--target claude` / `--target cursor` remain available for single-harness installs.
+
+## 5. Adapter + manifest
 
 - **`CursorAdapter(name="cursor")`** — `ALLOWED_DIR_PREFIXES` = `.cursor/`, plus the
   harness-neutral `.brain/`, `.mm/`, `ops/`, `sessions/`. Merge strategies:
   `CursorHooksMerge`, `CursorPermissionsMerge`, gitignore (reuse).
-- **Manifest targeting** — today `manifest.yaml` hardcodes `.claude/...`. Pick one:
-  - **(a) per-adapter target rewriting** — manifest declares logical targets
-    (`agents/`, `commands/`, `hooks`), adapter maps to physical paths. Cleaner.
-  - **(b) base manifest + small cursor overlay** for the files that differ. Faster.
-  - *Lean: (b) for v1*, revisit (a) if a third harness (codex) lands.
+- **Manifest targeting (DECIDED: overlay)** — keep the base `manifest.yaml` and add a
+  small **Cursor overlay** for the files that differ (`.cursor/hooks.json`,
+  `.cursor/cli.json`, `.cursor/mcp.json`, `.cursor/commands/*`, and — for
+  `best-of-breed` — `.cursor/agents/*`). Revisit a logical-target rewrite only if a
+  third harness (codex) ever lands.
+- **Hook I/O shim (DECIDED):** branch *inside* each hook script on a harness env var
+  (one script, two stdin shapes) rather than duplicate per-harness wrappers. Scripts
+  stay shared; only the I/O envelope differs.
 
-## 5. Phasing
+## 6. Phasing
 
 - **v1 (thin overlay, `--models anthropic`):** reuse `CLAUDE.md` + `.claude/agents/`
-  verbatim (all-Opus → no model rewrite needed); emit `.cursor/mcp.json`,
-  `.cursor/cli.json`, `.cursor/commands/*` (frontmatter stripped), `.cursor/hooks.json`.
-  Ship the 4 hooks + I/O shim. Get one mar session running end-to-end under
-  `cursor-agent`. (The `anthropic` profile being all-Opus is what lets v1 skip the
-  agent-emit step entirely.)
+  verbatim (all-Opus → no model rewrite); emit `.cursor/mcp.json`, `.cursor/cli.json`,
+  `.cursor/commands/*` (frontmatter stripped), `.cursor/hooks.json`. Ship the 4 hooks +
+  I/O shim. Target the **local `cursor-agent` CLI only** (not Cloud Agents). Get one mar
+  session running end-to-end under Cursor.
 - **v2 (`--models best-of-breed`):** emit native `.cursor/agents/` with per-agent
-  `model:` stamped from the profile map (§3.5) — can't reuse `.claude/agents/`
-  verbatim once models differ. Add `archetype:` tags. `AskUserQuestion` fallback
-  polish, Cloud-Agent degradation handling.
+  `model:` stamped from the profile map (§3.5). Add `archetype:` tags. Plain-text
+  `AskUserQuestion` fallback for interactive commands.
 
-## 6. Open questions (decide before coding)
+## 7. Decisions (all resolved)
 
-1. Manifest approach — overlay (b) vs target-rewriting (a)?
-2. Hook I/O shim — branch inside each script on a harness env var, or thin
-   per-harness wrapper scripts?
-3. Cloud Agents drop `stop`/`sessionStart` — accept degraded memory there, or guard?
-4. Interactive commands — what's the `AskUserQuestion`-less fallback UX?
-5. Dual-install in one tree (both `.claude/` and `.cursor/`) vs `mar init --target`
-   picking one? (Worktree-per-session from #27 makes one-target-per-tree viable.)
-6. Composer reproducibility — its silent auto-fallback under plan limits means a
-   pinned `composer-2.5` build agent may quietly become a frontier model. Accept, or
-   detect + warn?
+1. **Install model** → dual-install (`--target both`), committed once on `main`; CLI
+   chosen at launch. `mar init` is not re-run per worktree (§4).
+2. **Manifest** → base + Cursor overlay (§5).
+3. **Hook I/O shim** → env-var branch inside each script (§5).
+4. **`AskUserQuestion` fallback** → plain prompted text under Cursor (v2).
+5. **Cloud Agents** → local `cursor-agent` CLI only for v1; Cloud Agents (which drop
+   `stop`/`sessionStart`) out of scope — mar's memory pipeline would degrade there.
+6. **Composer reproducibility** → accept the silent auto-fallback. Composer is pinned
+   only on build-lane agents; a fallback to a frontier model is an upgrade, not a
+   regression. No detection machinery.
+7. **Models** → configurable `--models {anthropic, best-of-breed}`, frontier-only,
+   per-agent map in §3.5; orchestrator → documented frontier launch model.
 
-**Resolved:** model policy → configurable `--models {anthropic, best-of-breed}`,
-frontier-only, per-agent map in §3.5; orchestrator → documented frontier launch model.
-
-## 7. Out of scope
+## 8. Out of scope
 
 Codex adapter; runtime model routing; cross-model review (that's #25); worktree
-automation. Skills (immature on Cursor) deferred.
+automation; Cursor Cloud Agents; Skills (immature on Cursor).
