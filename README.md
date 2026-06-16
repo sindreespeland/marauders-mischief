@@ -57,17 +57,51 @@ Pick how much you want to be in the loop:
 
 All four modes use the same safeguards. Autonomous is allowed to be unattended because the safeguards make it safe to be unattended, not because nobody's looking.
 
+## Requirements
+
+- **Python 3.12+** — the `mar` CLI and the harness scripts require it. (`mar init`
+  will resolve-fail on 3.11 or older.)
+- **[uv](https://docs.astral.sh/uv/)** on your machine — the harness's memory
+  pipeline and hooks run via `uv run`, so uv is needed at *session* time no matter
+  how you install `mar` itself. (`curl -LsSf https://astral.sh/uv/install.sh | sh`)
+- A coding-agent CLI: **[Claude Code](https://claude.com/claude-code)** and/or
+  **[Cursor CLI](https://cursor.com/cli)** (`cursor-agent`).
+- **[`gh`](https://cli.github.com/)** authenticated for your repo (`gh auth login`).
+
 ## Install
 
+`mar` is a one-shot scaffolder — you run it to set a repo up, then rarely again
+(`mar update`). Install it **per-project**, not globally. Pick one:
+
+**uv venv (recommended):**
+
 ```bash
-pipx install marauders-mischief
-# or
-uv tool install marauders-mischief
+cd my-project
+uv venv --python 3.12              # 3.12+ required; uv fetches it if missing
+uv pip install marauders-mischief
+uv run mar --version               # → mar 0.16.0  (only inside this project)
 ```
 
-Prereqs:
-- [Claude Code](https://claude.com/claude-code) installed
-- [`gh`](https://cli.github.com/) authenticated for your repo (`gh auth login`)
+**Ephemeral — nothing installed (uv's tool runner):**
+
+```bash
+uvx --from marauders-mischief mar --version
+```
+
+**Standard venv + pip:**
+
+```bash
+python3.12 -m venv .venv && source .venv/bin/activate
+pip install marauders-mischief
+mar --version
+```
+
+> Installing `mar` globally (`pipx install` / `uv tool install`) works but isn't
+> recommended — it's a scaffolder, not a daemon. To undo a global install:
+> `uv tool uninstall marauders-mischief` (or `pipx uninstall marauders-mischief`).
+
+In the commands below, `mar` means the binary on your activated venv's PATH; on the
+uv-venv route prefix it with `uv run` (e.g. `uv run mar init`).
 
 ## Quickstart
 
@@ -80,12 +114,17 @@ mar init                 # Claude Code (default)
 # mar init --target both # Claude Code AND Cursor CLI (shared spine, both front doors)
 # mar init --target cursor
 
+# Set up the memory pipeline (its own uv project):
+cd ops/memory && uv sync && cd -
+
 # Fill in the two files mar wants you to fill in:
 #   .brain/CONTEXT.md  — what you're building, in plain language
 #   .brain/STATE.md    — where you are right now
+
+git add -A && git commit -m "chore: scaffold mar harness"
 ```
 
-mar installs once and is committed to the repo; git worktrees inherit it (no
+mar installs once and is **committed to the repo**; git worktrees inherit it (no
 re-init per worktree). With `--target both`, choose the harness when you open the
 lane — `claude` or `cursor-agent`. See `docs/cursor-adapter-design.md` for the
 Cursor adapter (incl. the per-agent model map and `--models` profiles).
@@ -94,7 +133,7 @@ Then open Claude Code (or Cursor CLI) and run a session:
 
 ```
 /mar:session-start "fix the auth token refresh bug"
-# picker: size (XS/S/M/L/XL), kind, guidance, autonomy
+# picker: size (S/M/L/XL), kind, guidance, autonomy
 
 /mar:plan
 # → research, plan, plan-skeptic review
@@ -142,11 +181,18 @@ your-project/
 │   └── RISKS.md                What could go wrong.
 ├── .claude/
 │   ├── agents/                 ~30 sub-agents (research, plan, execute, review, …)
-│   ├── commands/mar/           20+ slash commands (/mar:*)
+│   ├── commands/mar/           26 slash commands (/mar:*)
 │   └── settings.json           Hooks + permissions. mar manages its own keys.
+├── .cursor/                    Only with --target both / cursor:
+│   ├── hooks.json              Cursor hooks (mar-owned). Reads the same ops/ scripts.
+│   ├── cli.json                Starter CLI permissions (scaffolded — yours after).
+│   └── commands/mar/           The same commands, plain-markdown for Cursor.
 ├── ops/workflow/               Spec, scripts, templates
 └── .mm/lockfile.json           SHA256 of every framework file. `mar update` reads this.
 ```
+
+With `--target both`, Cursor reads `CLAUDE.md` and `.claude/agents/` natively, so
+those aren't duplicated under `.cursor/` — both harnesses share one spine.
 
 Every shipped file falls into one of three classes:
 
@@ -173,7 +219,7 @@ uv run --project ~/repos/marauders-mischief mar init
 
 ## Status
 
-Pre-release. The build loop is hardened end-to-end (v0.5 through v0.13.3). The PR-native flow is live (v0.12). Smoke-test against a throwaway repo before trusting it on real work.
+Pre-release (v0.16.0). The build loop is hardened end-to-end and the PR-native flow is live (v0.12). Recent: the program tier (4th level above session, for large greenfield builds), one-active-session-per-working-tree multi-session (v0.15), and a **Cursor CLI adapter** (v0.16 — dual-install, `anthropic` model profile, local `cursor-agent`; see `docs/cursor-adapter-design.md`). Smoke-test against a throwaway repo before trusting it on real work.
 
 Each minor release hardens one stage. See the roadmap below or the GitHub Releases page for what landed when.
 
