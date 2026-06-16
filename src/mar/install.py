@@ -18,6 +18,18 @@ from mar.manifest import FileClass, FileEntry, Manifest, Renderer
 LOCKFILE_REL = Path(".mm/lockfile.json")
 VERSION_FILE_REL = Path(".mm/version")
 
+#: Install modes for `mar init --target`. A mode is an ordered list of
+#: (manifest file, adapter name) layers installed in sequence. `cursor` and
+#: `both` both lay down the full Claude base first — Cursor natively reads
+#: `CLAUDE.md` + `.claude/agents/`, and the remaining `.claude/` files are
+#: harmless under Cursor — then add the `.cursor/` overlay on top. (Pruning the
+#: Claude-only files for a leaner cursor-only install is a future refinement.)
+INSTALL_MODES: dict[str, tuple[tuple[str, str], ...]] = {
+    "claude": (("manifest.yaml", "claude"),),
+    "cursor": (("manifest.yaml", "claude"), ("manifest.cursor.yaml", "cursor")),
+    "both": (("manifest.yaml", "claude"), ("manifest.cursor.yaml", "cursor")),
+}
+
 
 @dataclass
 class InstallReport:
@@ -40,7 +52,8 @@ def init_repo(
 
     Args:
         target_dir: Absolute path to the consumer repo root.
-        adapter_name: Adapter identifier (currently only "claude").
+        adapter_name: Install mode / target — one of `claude`, `cursor`, `both`
+            (see INSTALL_MODES). `both` is the dual-install (Claude + Cursor).
         force: If True, overwrite scaffolded files even when present.
         project_name: Substituted into Jinja templates. Defaults to the
             target directory's basename.
@@ -54,11 +67,12 @@ def init_repo(
     if not target_dir.is_dir():
         raise NotADirectoryError(f"target is not a directory: {target_dir}")
 
-    root = framework_root()
-    manifest = Manifest.load(root / "manifest.yaml")
-    adapter = get_adapter(adapter_name)
-    validate_manifest(manifest, adapter)
+    if adapter_name not in INSTALL_MODES:
+        raise ValueError(
+            f"unknown target {adapter_name!r}; supported: {sorted(INSTALL_MODES)}"
+        )
 
+    root = framework_root()
     context: dict[str, Any] = {
         "project_name": project_name or target_dir.name,
         "target_adapter": adapter_name,
@@ -67,7 +81,35 @@ def init_repo(
 
     report = InstallReport()
     lockfile_entries: dict[str, dict[str, Any]] = {}
+    last_manifest: Manifest | None = None
 
+    for manifest_file, layer_adapter_name in INSTALL_MODES[adapter_name]:
+        manifest = Manifest.load(root / manifest_file)
+        adapter = get_adapter(layer_adapter_name)
+        validate_manifest(manifest, adapter)
+        _install_manifest(
+            manifest, adapter, root, target_dir, force, context, report, lockfile_entries
+        )
+        last_manifest = manifest
+
+    assert last_manifest is not None  # every mode has at least one layer
+    _write_lockfile(target_dir, last_manifest, adapter_name, lockfile_entries)
+    _write_version_pointer(target_dir)
+
+    return report
+
+
+def _install_manifest(
+    manifest: Manifest,
+    adapter: Adapter,
+    root: Path,
+    target_dir: Path,
+    force: bool,
+    context: dict[str, Any],
+    report: InstallReport,
+    lockfile_entries: dict[str, dict[str, Any]],
+) -> None:
+    """Install one manifest layer, accumulating into `report`/`lockfile_entries`."""
     for entry in manifest.files:
         source_path = root / entry.source
         target_path = target_dir / entry.target
@@ -98,11 +140,6 @@ def init_repo(
             }
             report.merged_files += 1
 
-    _write_lockfile(target_dir, manifest, adapter_name, lockfile_entries)
-    _write_version_pointer(target_dir)
-
-    return report
-
 
 def _install_file(
     source: Path,
@@ -116,8 +153,28 @@ def _install_file(
         template_text = source.read_text(encoding="utf-8")
         rendered = Template(template_text).render(**context)
         target.write_text(rendered, encoding="utf-8")
+    elif entry.renderer is Renderer.STRIP_FRONTMATTER:
+        target.write_text(
+            _strip_frontmatter(source.read_text(encoding="utf-8")), encoding="utf-8"
+        )
     else:
         shutil.copy2(source, target)
+
+
+def _strip_frontmatter(text: str) -> str:
+    """Remove a leading YAML frontmatter block (``---`` … ``---``).
+
+    Returns the body unchanged when no frontmatter is present. Used to derive
+    Cursor's plain-markdown commands from the Claude command sources.
+    """
+    if not text.startswith("---"):
+        return text
+    lines = text.splitlines(keepends=True)
+    for i in range(1, len(lines)):
+        if lines[i].rstrip("\n") == "---":
+            body = "".join(lines[i + 1 :])
+            return body.lstrip("\n")
+    return text  # unterminated frontmatter — leave as-is
 
 
 def _install_merged_file(

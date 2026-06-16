@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "hooks": {
+    "sessionStart": [
+      {
+        "type": "command",
+        "command": "MAR_HARNESS=cursor uv run --project ops/memory python ops/memory/hooks/session-start.py"
+      }
+    ],
+    "preCompact": [
+      {
+        "type": "command",
+        "command": "MAR_HARNESS=cursor uv run --project ops/memory python ops/memory/hooks/pre-compact.py"
+      }
+    ],
+    "stop": [
+      {
+        "type": "command",
+        "command": "MAR_HARNESS=cursor uv run --project ops/memory python ops/memory/hooks/session-end.py"
+      }
+    ],
+    "preToolUse": [
+      {
+        "type": "command",
+        "command": "MAR_HARNESS=cursor python3 ops/workflow/scripts/check-scope.py"
+      }
+    ]
+  }
+}
