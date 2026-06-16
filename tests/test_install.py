@@ -147,3 +147,59 @@ def test_init_idempotent_for_framework_files(tmp_path: Path) -> None:
 def test_init_rejects_nonexistent_dir(tmp_path: Path) -> None:
     with pytest.raises(FileNotFoundError):
         init_repo(tmp_path / "does-not-exist", adapter_name="claude")
+
+
+def test_init_unknown_target_raises(tmp_path: Path) -> None:
+    with pytest.raises(ValueError, match="unknown target"):
+        init_repo(tmp_path, adapter_name="nonsense")
+
+
+def test_init_target_both_writes_claude_and_cursor_payloads(tmp_path: Path) -> None:
+    init_repo(tmp_path, adapter_name="both", project_name="dual")
+
+    # Shared spine + Claude payload (base manifest)
+    assert (tmp_path / ".claude/agents/research-agent.md").is_file()
+    assert (tmp_path / ".claude/commands/mar/session-start.md").is_file()
+    assert (tmp_path / "CLAUDE.md").is_file()
+    assert (tmp_path / "ops/workflow/scripts/check-scope.py").is_file()
+
+    # Cursor overlay
+    assert (tmp_path / ".cursor/hooks.json").is_file()
+    assert (tmp_path / ".cursor/cli.json").is_file()
+    assert (tmp_path / ".cursor/commands/mar/session-start.md").is_file()
+
+    lockfile = json.loads((tmp_path / LOCKFILE_REL).read_text())
+    assert lockfile["adapter"] == "both"
+    assert ".cursor/hooks.json" in lockfile["files"]
+
+
+def test_cursor_commands_have_frontmatter_stripped(tmp_path: Path) -> None:
+    init_repo(tmp_path, adapter_name="both", project_name="dual")
+
+    claude_cmd = (tmp_path / ".claude/commands/mar/session-start.md").read_text()
+    cursor_cmd = (tmp_path / ".cursor/commands/mar/session-start.md").read_text()
+
+    # Claude keeps frontmatter; Cursor's copy drops it but keeps the body.
+    assert claude_cmd.startswith("---")
+    assert not cursor_cmd.startswith("---")
+    assert "description:" not in cursor_cmd.splitlines()[0]
+    assert "You are starting a new development session" in cursor_cmd
+
+
+def test_cursor_hooks_reference_shared_ops_scripts(tmp_path: Path) -> None:
+    init_repo(tmp_path, adapter_name="both", project_name="dual")
+    hooks = json.loads((tmp_path / ".cursor/hooks.json").read_text())
+    # Cursor event names, pointing at the same ops/ scripts as the Claude hooks,
+    # with the MAR_HARNESS=cursor signal for the I/O shim.
+    assert "preToolUse" in hooks["hooks"]
+    cmd = hooks["hooks"]["preToolUse"][0]["command"]
+    assert "MAR_HARNESS=cursor" in cmd
+    assert "ops/workflow/scripts/check-scope.py" in cmd
+
+
+def test_init_target_cursor_lays_down_shared_base(tmp_path: Path) -> None:
+    # Cursor reads .claude/agents/ + CLAUDE.md, so a cursor install still needs them.
+    init_repo(tmp_path, adapter_name="cursor", project_name="c")
+    assert (tmp_path / ".claude/agents/research-agent.md").is_file()
+    assert (tmp_path / "CLAUDE.md").is_file()
+    assert (tmp_path / ".cursor/hooks.json").is_file()

@@ -76,14 +76,21 @@ mkdir my-project && cd my-project
 git init
 gh repo create --private --source=. --remote=origin  # or use an existing repo
 
-mar init
+mar init                 # Claude Code (default)
+# mar init --target both # Claude Code AND Cursor CLI (shared spine, both front doors)
+# mar init --target cursor
 
 # Fill in the two files mar wants you to fill in:
 #   .brain/CONTEXT.md  — what you're building, in plain language
 #   .brain/STATE.md    — where you are right now
 ```
 
-Then open Claude Code and run a session:
+mar installs once and is committed to the repo; git worktrees inherit it (no
+re-init per worktree). With `--target both`, choose the harness when you open the
+lane — `claude` or `cursor-agent`. See `docs/cursor-adapter-design.md` for the
+Cursor adapter (incl. the per-agent model map and `--models` profiles).
+
+Then open Claude Code (or Cursor CLI) and run a session:
 
 ```
 /mar:session-start "fix the auth token refresh bug"
@@ -191,7 +198,7 @@ Next:
 
 - **v0.14** — PR-native polish: ready-for-review at Stage 5 verdict-clear, CI as hard merge-block, worktree-per-phase (multi-phase parallelism)
 - **v0.15** — `mar update` (with conflict resolution), `mar status`, `mar doctor`
-- **v0.16** — Codex CLI adapter, Cursor adapter
+- **v0.16** — Cursor CLI adapter (v1: dual-install, `anthropic` model profile, local CLI); Codex CLI adapter
 - **v0.17** — `mar update --auto-check` (optional auto-notify on session start)
 
 ## Contributing

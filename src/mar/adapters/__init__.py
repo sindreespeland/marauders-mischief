@@ -4,11 +4,13 @@ from __future__ import annotations
 
 from mar.adapters.base import Adapter, MergeStrategy
 from mar.adapters.claude_code import ClaudeCodeAdapter
+from mar.adapters.cursor import CursorAdapter
 from mar.manifest import Manifest
 
 __all__ = [
     "Adapter",
     "ClaudeCodeAdapter",
+    "CursorAdapter",
     "MergeStrategy",
     "get_adapter",
     "supported_adapters",
@@ -18,19 +20,23 @@ __all__ = [
 
 def supported_adapters() -> tuple[str, ...]:
     """Names of the adapters currently shipped with mar."""
-    return ("claude",)
+    return ("claude", "cursor")
 
 
 def get_adapter(name: str) -> Adapter:
-    """Resolve an adapter by name (used by `mar init --target=<name>`).
+    """Resolve an adapter by name.
 
-    Raises ValueError if `name` is not a supported adapter.
+    Raises ValueError if `name` is not a supported adapter. Note `mar init`'s
+    `--target` also accepts install *modes* (e.g. `both`) that are not adapters;
+    those are resolved in `install.py`, not here.
     """
     if name == "claude":
         return ClaudeCodeAdapter()
+    if name == "cursor":
+        return CursorAdapter()
     raise ValueError(
         f"unknown adapter {name!r}; supported: {list(supported_adapters())} "
-        f"(codex and cursor adapters coming in a future release)"
+        f"(a codex adapter is coming in a future release)"
     )
 
 

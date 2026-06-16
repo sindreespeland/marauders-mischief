@@ -39,6 +39,20 @@ STALE_HOURS = 2
 # explicitly stepped out of scope-enforced execution.
 INACTIVE_STATUSES = {"paused", "archived", "complete", "completed", "stopped"}
 
+# Which harness invoked this hook. The Cursor `.cursor/hooks.json` sets
+# `MAR_HARNESS=cursor`; Claude Code leaves it unset. The two harnesses pass
+# different JSON on stdin and expect a different block signal, so the hook
+# normalizes input and emits the right deny shape per harness. The Claude path
+# is the default and unchanged.
+HARNESS = os.environ.get("MAR_HARNESS", "claude").strip().lower()
+
+# Cursor's write/edit tool names (best-effort — verify against a live Cursor
+# release). Under Cursor the hook only enforces for these; any unrecognized tool
+# falls open, so a misnamed tool degrades to "no enforcement", never a wrong block.
+CURSOR_WRITE_TOOLS = frozenset(
+    {"edit_file", "write", "write_file", "create_file", "search_replace", "apply_patch"}
+)
+
 
 def resolve_session_id() -> str | None:
     """Mirror ops/workflow/scripts/current-session.sh resolution order.
@@ -113,6 +127,11 @@ def emit_allow() -> None:
 
 
 def emit_deny(reason: str) -> None:
+    # Cursor blocks a tool call on exit code 2 (reason read from stderr); Claude
+    # Code blocks via a JSON permissionDecision on stdout with exit 0.
+    if HARNESS == "cursor":
+        print(f"[check-scope] {reason}", file=sys.stderr)
+        sys.exit(2)
     out = {
         "hookSpecificOutput": {
             "hookEventName": "PreToolUse",
@@ -250,7 +269,12 @@ def extract_scope(plan_text: str) -> tuple[list[str], list[str]]:
 
 
 def target_rel_path(tool_input: dict) -> str | None:
-    raw = tool_input.get("file_path") or tool_input.get("filePath")
+    raw = (
+        tool_input.get("file_path")
+        or tool_input.get("filePath")
+        or tool_input.get("path")
+        or tool_input.get("target_file")
+    )
     if not raw:
         return None
     p = Path(raw)
@@ -271,11 +295,28 @@ def load_input() -> dict:
 
 def main() -> None:
     data = load_input()
-    tool = data.get("tool_name", "")
-    if tool not in ("Edit", "Write", "MultiEdit"):
-        emit_allow()
 
-    tool_input = data.get("tool_input") or {}
+    if HARNESS == "cursor":
+        # Cursor's preToolUse fires for every tool and uses different field names.
+        # Only enforce for recognized write/edit tools; everything else falls open.
+        tool = data.get("tool_name") or data.get("tool") or data.get("name") or ""
+        tool_input = (
+            data.get("tool_input")
+            or data.get("arguments")
+            or data.get("args")
+            or data.get("input")
+            or {}
+        )
+        if not isinstance(tool_input, dict):
+            tool_input = {}
+        if tool not in CURSOR_WRITE_TOOLS:
+            emit_allow()
+    else:
+        tool = data.get("tool_name", "")
+        if tool not in ("Edit", "Write", "MultiEdit"):
+            emit_allow()
+        tool_input = data.get("tool_input") or {}
+
     rel = target_rel_path(tool_input)
     if rel is None:
         emit_allow()

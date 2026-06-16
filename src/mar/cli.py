@@ -8,8 +8,7 @@ import typer
 from rich.console import Console
 
 from mar import __version__
-from mar.adapters import supported_adapters
-from mar.install import init_repo
+from mar.install import INSTALL_MODES, init_repo
 
 app = typer.Typer(
     name="mar",
@@ -45,7 +44,10 @@ def init(
     target: str = typer.Option(
         "claude",
         "--target",
-        help=f"Harness adapter target. Supported: {list(supported_adapters())}.",
+        help=(
+            f"Harness target. One of {sorted(INSTALL_MODES)}. "
+            "'both' dual-installs Claude Code + Cursor (shared spine, both front doors)."
+        ),
     ),
     force: bool = typer.Option(
         False,
@@ -61,16 +63,15 @@ def init(
     """Scaffold the harness into the current directory."""
     cwd = Path.cwd()
 
-    if target not in supported_adapters():
+    if target not in INSTALL_MODES:
         console.print(
-            f"[red]Unknown adapter:[/red] {target!r}. "
-            f"Supported: {list(supported_adapters())}"
+            f"[red]Unknown target:[/red] {target!r}. Supported: {sorted(INSTALL_MODES)}"
         )
         raise typer.Exit(code=2)
 
     console.print(
         f"[bold]Marauder's Mischief[/bold] v{__version__} → installing into [cyan]{cwd}[/cyan] "
-        f"(adapter: [yellow]{target}[/yellow])"
+        f"(target: [yellow]{target}[/yellow])"
     )
 
     try:

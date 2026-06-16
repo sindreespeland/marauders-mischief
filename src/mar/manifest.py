@@ -30,6 +30,10 @@ class Renderer(StrEnum):
 
     COPY = "copy"
     JINJA = "jinja"
+    #: Strip a leading YAML frontmatter block, emitting only the body. Used for
+    #: Cursor slash commands (`.cursor/commands/*.md`), which are plain markdown
+    #: with no frontmatter, derived from the shared Claude command sources.
+    STRIP_FRONTMATTER = "strip_frontmatter"
 
 
 @dataclass(frozen=True)

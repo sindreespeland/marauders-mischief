@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "permissions": {
+    "allow": [
+      "Shell(uv)",
+      "Shell(python3)",
+      "Shell(git)",
+      "Shell(gh)",
+      "Shell(bash)",
+      "Shell(pytest)"
+    ],
+    "deny": [
+      "Read(.env)",
+      "Read(.env.*)"
+    ]
+  }
+}

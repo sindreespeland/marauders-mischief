@@ -109,6 +109,33 @@ def test_resolves_via_current_session_pointer(tmp_path: Path) -> None:
     assert "read-only" in result["hookSpecificOutput"]["permissionDecisionReason"]
 
 
+def _run_cursor(repo: Path, tool: str, path: str) -> subprocess.CompletedProcess[str]:
+    """Invoke the hook with a Cursor-shaped payload + MAR_HARNESS=cursor."""
+    payload = {"tool": tool, "arguments": {"path": str(repo / path)}}
+    return subprocess.run(
+        [sys.executable, str(repo / HOOK_REL)],
+        input=json.dumps(payload),
+        capture_output=True,
+        text=True,
+        env={"MAR_SESSION_ID": "s1", "MAR_HARNESS": "cursor", "PATH": ""},
+    )
+
+
+def test_cursor_harness_blocks_spine_via_exit_code(tmp_path: Path) -> None:
+    repo = _setup_repo(tmp_path)
+    proc = _run_cursor(repo, "edit_file", "sessions/programs/active/maraudr/charter.md")
+    assert proc.returncode == 2  # Cursor blocks on exit 2
+    assert "read-only" in proc.stderr
+
+
+def test_cursor_harness_falls_open_for_non_write_tool(tmp_path: Path) -> None:
+    repo = _setup_repo(tmp_path)
+    # A read-style tool isn't in CURSOR_WRITE_TOOLS → no enforcement, exit 0.
+    proc = _run_cursor(repo, "read_file", "sessions/programs/active/maraudr/charter.md")
+    assert proc.returncode == 0
+    assert proc.stdout.strip() == ""
+
+
 def test_spine_write_fails_open_when_no_session(tmp_path: Path) -> None:
     repo = _setup_repo(tmp_path)
     payload = {

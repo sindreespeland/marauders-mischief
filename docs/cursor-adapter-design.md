@@ -1,7 +1,6 @@
-# TEMP — Cursor CLI adapter: design draft
+# Cursor CLI adapter — design
 
-> **Status:** scratch design for review. Not a committed spec. Graduate into
-> `docs/` + a tracking issue once scoped, or delete.
+> **Status:** settled design (all decisions resolved, §7). Tracking issue: #30 (v1).
 > **Depends on:** #27 (one active session per working tree) — landed. That work
 > retired `CLAUDE_CODE_SSE_PORT`, the biggest Claude coupling in the session layer.
 
@@ -196,3 +195,32 @@ per-tree bits are gitignored runtime (memory `.venv`, `knowledge/`, the
 
 Codex adapter; runtime model routing; cross-model review (that's #25); worktree
 automation; Cursor Cloud Agents; Skills (immature on Cursor).
+
+## 9. v1 implementation status (issue #30)
+
+**Shipped & tested:**
+- `CursorAdapter` (`src/mar/adapters/cursor.py`) + registration; `supported_adapters()`
+  → `(claude, cursor)`.
+- Install modes (`src/mar/install.py` `INSTALL_MODES`): `claude` | `cursor` | `both`,
+  layered install (base manifest + Cursor overlay). `mar init --target both`.
+- Cursor overlay (`framework/manifest.cursor.yaml`): `.cursor/hooks.json` (framework),
+  `.cursor/cli.json` (scaffolded starter permissions), 26 `.cursor/commands/mar/*.md`
+  (frontmatter-stripped via the new `strip_frontmatter` renderer).
+- `check-scope.py` harness shim (`MAR_HARNESS=cursor`): Cursor input parsing +
+  exit-code-2 block. Claude path byte-for-byte unchanged. Tests in
+  `test_check_scope.py`, `test_install.py`, `test_adapters.py`.
+
+**Deferred to a follow-up (noted, not silently dropped):**
+- **Memory-hook output format under Cursor.** `sessionStart`/`stop`/`preCompact` are
+  wired in `.cursor/hooks.json` and run the shared `ops/memory` scripts with
+  `MAR_HARNESS=cursor`, but those scripts still emit Claude's stdout/JSON shape — so
+  memory *injection* won't take effect under Cursor until they emit Cursor's
+  `{"additional_context": …}` envelope. Non-fatal (hooks no-op, don't crash).
+- **Live-Cursor verification of hook I/O field names.** The `check-scope.py` Cursor
+  input keys (`tool`/`arguments`/`path`) and `CURSOR_WRITE_TOOLS` are best-effort from
+  docs; verify against a live `cursor-agent` and adjust. Fails *open* if wrong (never a
+  wrong block).
+- **`$ARGUMENTS` / command-namespace fidelity.** Stripped commands keep Claude's
+  `$ARGUMENTS`; Cursor uses `$1`/`$2`. Commands land at `.cursor/commands/mar/*` —
+  Cursor's exact invocation name for sub-dir commands is unverified.
+- `best-of-breed` model profile (`.cursor/agents/` emission) — v2.

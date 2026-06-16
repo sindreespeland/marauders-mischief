@@ -6,6 +6,7 @@ import pytest
 
 from mar.adapters import (
     ClaudeCodeAdapter,
+    CursorAdapter,
     get_adapter,
     supported_adapters,
     validate_manifest,
@@ -14,14 +15,20 @@ from mar.adapters.claude_code import GitignoreAppendMerge
 from mar.manifest import MANIFEST_VERSION, FileClass, FileEntry, Manifest
 
 
-def test_supported_adapters_is_claude_only_for_v01() -> None:
-    assert supported_adapters() == ("claude",)
+def test_supported_adapters() -> None:
+    assert supported_adapters() == ("claude", "cursor")
 
 
 def test_get_adapter_returns_claude_instance() -> None:
     adapter = get_adapter("claude")
     assert isinstance(adapter, ClaudeCodeAdapter)
     assert adapter.name == "claude"
+
+
+def test_get_adapter_returns_cursor_instance() -> None:
+    adapter = get_adapter("cursor")
+    assert isinstance(adapter, CursorAdapter)
+    assert adapter.name == "cursor"
 
 
 def test_get_adapter_unknown_raises() -> None:
@@ -61,6 +68,41 @@ def test_claude_adapter_exposes_merge_strategies() -> None:
     strategies = adapter.merge_strategies()
     assert "claude_settings" in strategies
     assert "gitignore_append" in strategies
+
+
+def test_cursor_validate_target_accepts_cursor_and_neutral_prefixes() -> None:
+    adapter = CursorAdapter()
+    adapter.validate_target(".cursor/hooks.json")
+    adapter.validate_target(".cursor/commands/mar/plan.md")
+    adapter.validate_target(".cursor/cli.json")
+    adapter.validate_target("ops/workflow/scripts/check-scope.py")
+    adapter.validate_target("sessions/active/.gitkeep")
+    adapter.validate_target("CLAUDE.md")
+    adapter.validate_target(".gitignore")
+
+
+def test_cursor_validate_target_rejects_foreign_harness_paths() -> None:
+    adapter = CursorAdapter()
+    with pytest.raises(ValueError, match="not within an allowed path"):
+        adapter.validate_target(".claude/settings.json")
+    with pytest.raises(ValueError, match="not within an allowed path"):
+        adapter.validate_target("random.txt")
+
+
+def test_cursor_adapter_exposes_gitignore_strategy() -> None:
+    assert "gitignore_append" in CursorAdapter().merge_strategies()
+
+
+def test_shipped_cursor_overlay_validates_against_cursor_adapter() -> None:
+    """The Cursor overlay manifest is valid for the Cursor adapter."""
+    from mar import framework_root
+
+    overlay_path = framework_root() / "manifest.cursor.yaml"
+    if not overlay_path.exists():
+        pytest.skip("framework/manifest.cursor.yaml not present")
+
+    manifest = Manifest.load(overlay_path)
+    validate_manifest(manifest, get_adapter("cursor"))  # must not raise
 
 
 def test_gitignore_merge_appends_managed_block() -> None:

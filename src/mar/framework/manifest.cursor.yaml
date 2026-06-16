@@ -1,0 +1,46 @@
+# Marauder's Mischief — Cursor overlay manifest.
+#
+# Installed ON TOP OF manifest.yaml for `mar init --target cursor|both`. It adds
+# only the Cursor-specific surface under `.cursor/`; the shared spine (CLAUDE.md,
+# .claude/agents/, ops/, sessions/, .brain/) comes from the base manifest, which
+# Cursor reads natively. See docs/cursor-adapter-design.md.
+
+manifest_version: 1
+
+files:
+  # ============================================================
+  # Cursor: hooks (mar-owned dedicated file) + CLI permissions (starter)
+  # ============================================================
+  - { source: cursor/hooks.json, target: .cursor/hooks.json, class: framework }
+  - { source: cursor/cli.json,   target: .cursor/cli.json,   class: scaffolded }
+
+  # ============================================================
+  # Cursor: slash commands — plain markdown (frontmatter stripped from the
+  # shared Claude command sources). Cursor invokes by filename.
+  # ============================================================
+  - { source: commands/approve.md, target: .cursor/commands/mar/approve.md, class: framework, renderer: strip_frontmatter }
+  - { source: commands/continue.md, target: .cursor/commands/mar/continue.md, class: framework, renderer: strip_frontmatter }
+  - { source: commands/idea-new.md, target: .cursor/commands/mar/idea-new.md, class: framework, renderer: strip_frontmatter }
+  - { source: commands/idea-promote.md, target: .cursor/commands/mar/idea-promote.md, class: framework, renderer: strip_frontmatter }
+  - { source: commands/idea-status.md, target: .cursor/commands/mar/idea-status.md, class: framework, renderer: strip_frontmatter }
+  - { source: commands/integrate.md, target: .cursor/commands/mar/integrate.md, class: framework, renderer: strip_frontmatter }
+  - { source: commands/iterate.md, target: .cursor/commands/mar/iterate.md, class: framework, renderer: strip_frontmatter }
+  - { source: commands/plan.md, target: .cursor/commands/mar/plan.md, class: framework, renderer: strip_frontmatter }
+  - { source: commands/program-graduate.md, target: .cursor/commands/mar/program-graduate.md, class: framework, renderer: strip_frontmatter }
+  - { source: commands/program-list.md, target: .cursor/commands/mar/program-list.md, class: framework, renderer: strip_frontmatter }
+  - { source: commands/program-reground.md, target: .cursor/commands/mar/program-reground.md, class: framework, renderer: strip_frontmatter }
+  - { source: commands/program-start.md, target: .cursor/commands/mar/program-start.md, class: framework, renderer: strip_frontmatter }
+  - { source: commands/program-status.md, target: .cursor/commands/mar/program-status.md, class: framework, renderer: strip_frontmatter }
+  - { source: commands/redirect.md, target: .cursor/commands/mar/redirect.md, class: framework, renderer: strip_frontmatter }
+  - { source: commands/reject.md, target: .cursor/commands/mar/reject.md, class: framework, renderer: strip_frontmatter }
+  - { source: commands/replan.md, target: .cursor/commands/mar/replan.md, class: framework, renderer: strip_frontmatter }
+  - { source: commands/retrospect.md, target: .cursor/commands/mar/retrospect.md, class: framework, renderer: strip_frontmatter }
+  - { source: commands/review-proposals.md, target: .cursor/commands/mar/review-proposals.md, class: framework, renderer: strip_frontmatter }
+  - { source: commands/revise.md, target: .cursor/commands/mar/revise.md, class: framework, renderer: strip_frontmatter }
+  - { source: commands/session-archive.md, target: .cursor/commands/mar/session-archive.md, class: framework, renderer: strip_frontmatter }
+  - { source: commands/session-list.md, target: .cursor/commands/mar/session-list.md, class: framework, renderer: strip_frontmatter }
+  - { source: commands/session-resume.md, target: .cursor/commands/mar/session-resume.md, class: framework, renderer: strip_frontmatter }
+  - { source: commands/session-start.md, target: .cursor/commands/mar/session-start.md, class: framework, renderer: strip_frontmatter }
+  - { source: commands/ship.md, target: .cursor/commands/mar/ship.md, class: framework, renderer: strip_frontmatter }
+  - { source: commands/status.md, target: .cursor/commands/mar/status.md, class: framework, renderer: strip_frontmatter }
+  - { source: commands/stop.md, target: .cursor/commands/mar/stop.md, class: framework, renderer: strip_frontmatter }
