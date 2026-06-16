@@ -85,11 +85,12 @@ The trick is **dumb driver, smart iterations**: the thing running the loop is a 
 
 **mar is the premium worker.** Where a bash loop throws a raw agent at the problem, you hand a turn to a full mar session — research, plan, build, review, the works — and get an engineered attempt instead of a vibe. And mar is *made of* goal loops: refine, verification, the program tier itself. Loops all the way down.
 
-**Driving it — three rungs of ambition:**
+**Driving it — four rungs of ambition:**
 
 - **`ralph`** — minimal. A bash loop re-running an agent against `PROMPT.md` until it writes `.ralph-done`. Dumb on purpose. Lives in a worktree; skips permission prompts.
 - **`/loop`** (Claude Code) — a standing watchman. Wake on a cadence, walk a checklist, fix the small stuff, spawn a goal loop when there's real work.
-- **A driver agent** — the endgame, and the rung we're testing. An external orchestrator — **Hermes**, **OpenClaw**, or anything that can drive a CLI — connects to mar from outside: it dispatches sessions, reads the program spine for state, and escalates to you only for the calls that are actually yours. mar doesn't grow its own orchestrator; it just has to be *drivable*, and it is.
+- **YOLO mode** (`/mar:program-yolo`) — the one driver mar ships *itself*, scoped to a single program: feed it a PRD and it births and builds the whole thing end-to-end (see "Programs" above). The driver is built-in because the loop is the program tier's own — but it stays scoped to one program; mar still doesn't grow a *general* orchestrator.
+- **A driver agent** — the endgame for everything wider than one program. An external orchestrator — **Hermes**, **OpenClaw**, or anything that can drive a CLI — connects to mar from outside: it dispatches sessions across programs and repos, reads the spine for state, and escalates to you only for the calls that are actually yours. mar just has to be *drivable*, and it is.
 
 One rule survives every rung: **contract and charter changes are never auto-*decided*.** A driver earns more rope by explicit promotion, never by drift. Even YOLO mode — which automates *gating*, birth included, from a PRD seed — holds this floor: a kill verdict halts, contract changes *park* for a human instead of being absorbed, and graduation stays human. The decisions that silently corrupt a build if they're wrong are the ones that never go auto — by design, possibly forever.
 
