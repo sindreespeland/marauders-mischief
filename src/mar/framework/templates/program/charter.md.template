@@ -4,6 +4,10 @@ seed: {{SEED}}
 status: active
 created: {{CREATED}}
 last_activity: {{CREATED}}
+# Yolo-mode keys (added by /mar:program-start --yolo only; absent = normally-gated):
+#   autonomy: yolo            ← slices run hands-off; drift parks instead of halting
+#   drift_policy: park-halt   ← park-halt (default) | auto-decide (throwaway only)
+#   prd_source: <path>        ← the north-star PRD this program was seeded from
 ---
 
 # Charter: {{PROGRAM_NAME}}

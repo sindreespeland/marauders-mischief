@@ -31,6 +31,7 @@ files:
   - { source: commands/program-reground.md, target: .cursor/commands/mar/program-reground.md, class: framework, renderer: strip_frontmatter }
   - { source: commands/program-start.md, target: .cursor/commands/mar/program-start.md, class: framework, renderer: strip_frontmatter }
   - { source: commands/program-status.md, target: .cursor/commands/mar/program-status.md, class: framework, renderer: strip_frontmatter }
+  - { source: commands/program-yolo.md, target: .cursor/commands/mar/program-yolo.md, class: framework, renderer: strip_frontmatter }
   - { source: commands/redirect.md, target: .cursor/commands/mar/redirect.md, class: framework, renderer: strip_frontmatter }
   - { source: commands/reject.md, target: .cursor/commands/mar/reject.md, class: framework, renderer: strip_frontmatter }
   - { source: commands/replan.md, target: .cursor/commands/mar/replan.md, class: framework, renderer: strip_frontmatter }

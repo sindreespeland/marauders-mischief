@@ -55,6 +55,23 @@ When the session is a slice of a program, the spine is its memory. Two effects:
    decision). Note it in the gate summary; the actual spine write happens via a
    later slice's writeback / `/mar:program-respar`, not here.
 
+   **Yolo programs (`charter.md` frontmatter `autonomy: yolo`) — park, don't
+   halt.** The human is not in the loop, but the contract change is *still not
+   auto-decided*. Instead of pausing, the `contract-drift` safeguard **parks this
+   slice** so the driver builds around it:
+   1. Classify blast radius: **`foundational`** if the diverged contract is one
+      the walking skeleton touches (a core seam everything depends on — see the
+      charter's skeleton seam list); otherwise **`local`**.
+   2. Append a `queued` row to `pending-reframes.md` (the proposed change, this
+      slice id, the scale, the blast radius). The spine is read-only, so first
+      `touch sessions/active/<id>/.spine-writeback-active`, write, then remove it
+      (even on error) — same authorization the integrate writeback uses.
+   3. Mark this session `status: paused` with a timeline note `<ts> parked
+      (contract-drift, blast=<local|foundational>) → pending-reframes`. Do NOT
+      build. Return control with a **parked** outcome so `/mar:program-yolo`
+      archives this session and moves to the next buildable slice (a
+      `foundational` park halts dependent work — the driver handles that).
+
 ## Step 2 — Decide which sub-stage is current
 
 Based on `size` and the artifacts on disk:
