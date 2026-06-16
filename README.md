@@ -67,6 +67,32 @@ The map stays yours to draw. Births and big pivots are human calls — the agent
 
 Today it runs one slice at a time, in order. The spine is there to keep a long build *honest*, not fast — parallelism across a program comes later.
 
+## Going bigger — mar as a worker in a loop
+
+> **Status: experimental, in testing.** mar runs a task end-to-end today. Bolting an external **driver agent** on top — one that dispatches mar sessions on its own — is a thin connection, because mar already exposes the surface to drive. That connection is what we're testing now, not a big build.
+
+mar finishes a task and stops. Right behavior for a task. But a lot of real work isn't one task — it's "keep going until this is *done*," where done is a moving target a human usually babysits. That's a **goal loop**, and it has five parts. Miss one and you don't have a loop, you have a runaway:
+
+- **Goal** — a definition of done you can check: tests pass, CI green, a judge agent's rubric satisfied.
+- **Worker** — one fresh-context attempt per turn. A bash agent, a `ralph` iteration, or a whole mar session.
+- **Verifier** — deterministic checks first (tests, types, CI), a fresh-context judge for the rest. Never the worker grading its own homework.
+- **State** — lives in files and git between turns. The repo is the memory; each turn starts clean.
+- **Stop** — goal met, max iterations, budget cap, or "ask the human." A loop without a stop condition is a bug, not a feature.
+
+The trick is **dumb driver, smart iterations**: the thing running the loop is a while-loop or a stop-hook — cheap, boring plumbing. The intelligence lives in the worker and the verifier. (Huntley's `ralph` is literally bash. mar's own refine stage is this exact shape one level down: tests are the verifier, and the hook that blocks edits to `tests/` is what stops the worker from cheating the reward.)
+
+**mar is the premium worker.** Where a bash loop throws a raw agent at the problem, you hand a turn to a full mar session — research, plan, build, review, the works — and get an engineered attempt instead of a vibe. And mar is *made of* goal loops: refine, verification, the program tier itself. Loops all the way down.
+
+**Driving it — three rungs of ambition:**
+
+- **`ralph`** — minimal. A bash loop re-running an agent against `PROMPT.md` until it writes `.ralph-done`. Dumb on purpose. Lives in a worktree; skips permission prompts.
+- **`/loop`** (Claude Code) — a standing watchman. Wake on a cadence, walk a checklist, fix the small stuff, spawn a goal loop when there's real work.
+- **A driver agent** — the endgame, and the rung we're testing. An external orchestrator — **Hermes**, **OpenClaw**, or anything that can drive a CLI — connects to mar from outside: it dispatches sessions, reads the program spine for state, and escalates to you only for the calls that are actually yours. mar doesn't grow its own orchestrator; it just has to be *drivable*, and it is.
+
+One rule survives every rung: **contract and charter changes are never autonomous.** A driver earns more rope by explicit promotion, never by drift. Births, kills, and big reframes stay human — by design, possibly forever.
+
+Parallelism comes from **lanes, not from inside a build**: each concurrent task is its own git worktree, running beside the others. The loop above them stays single-minded; the fan-out is structural.
+
 ## Requirements
 
 - **Python 3.12+** — the `mar` CLI and the harness scripts require it. (`mar init`
