@@ -67,6 +67,8 @@ The map stays yours to draw. Births and big pivots are human calls — the agent
 
 Today it runs one slice at a time, in order. The spine is there to keep a long build *honest*, not fast — parallelism across a program comes later.
 
+**YOLO mode (`/mar:program-yolo`) — fully autonomous, from a PRD.** Hand it one north-star spec and nothing else: it births the program from that seed, derives the build sequence, and grinds through the slices end-to-end with no further input. The structure is identical — same birth, slices, spine, graduation — the human just leaves the loop and a built-in driver turns the crank. The safety floor stays intact even here: a market/moat **KILL** halts birth, **contract and charter changes are never auto-decided** (they *park* to a queue the build flows around), and **graduation stays human** (it writes durable memory). "Done" means *build-complete, ready to graduate* — not graduated. Meant for throwaway greenfield/test programs in a dedicated tree, not the venture you can't roll back.
+
 ## Going bigger — mar as a worker in a loop
 
 > **Status: experimental, in testing.** mar runs a task end-to-end today. Bolting an external **driver agent** on top — one that dispatches mar sessions on its own — is a thin connection, because mar already exposes the surface to drive. That connection is what we're testing now, not a big build.
@@ -83,13 +85,14 @@ The trick is **dumb driver, smart iterations**: the thing running the loop is a 
 
 **mar is the premium worker.** Where a bash loop throws a raw agent at the problem, you hand a turn to a full mar session — research, plan, build, review, the works — and get an engineered attempt instead of a vibe. And mar is *made of* goal loops: refine, verification, the program tier itself. Loops all the way down.
 
-**Driving it — three rungs of ambition:**
+**Driving it — four rungs of ambition:**
 
 - **`ralph`** — minimal. A bash loop re-running an agent against `PROMPT.md` until it writes `.ralph-done`. Dumb on purpose. Lives in a worktree; skips permission prompts.
 - **`/loop`** (Claude Code) — a standing watchman. Wake on a cadence, walk a checklist, fix the small stuff, spawn a goal loop when there's real work.
-- **A driver agent** — the endgame, and the rung we're testing. An external orchestrator — **Hermes**, **OpenClaw**, or anything that can drive a CLI — connects to mar from outside: it dispatches sessions, reads the program spine for state, and escalates to you only for the calls that are actually yours. mar doesn't grow its own orchestrator; it just has to be *drivable*, and it is.
+- **YOLO mode** (`/mar:program-yolo`) — the one driver mar ships *itself*, scoped to a single program: feed it a PRD and it births and builds the whole thing end-to-end (see "Programs" above). The driver is built-in because the loop is the program tier's own — but it stays scoped to one program; mar still doesn't grow a *general* orchestrator.
+- **A driver agent** — the endgame for everything wider than one program. An external orchestrator — **Hermes**, **OpenClaw**, or anything that can drive a CLI — connects to mar from outside: it dispatches sessions across programs and repos, reads the spine for state, and escalates to you only for the calls that are actually yours. mar just has to be *drivable*, and it is.
 
-One rule survives every rung: **contract and charter changes are never autonomous.** A driver earns more rope by explicit promotion, never by drift. Births, kills, and big reframes stay human — by design, possibly forever.
+One rule survives every rung: **contract and charter changes are never auto-*decided*.** A driver earns more rope by explicit promotion, never by drift. Even YOLO mode — which automates *gating*, birth included, from a PRD seed — holds this floor: a kill verdict halts, contract changes *park* for a human instead of being absorbed, and graduation stays human. The decisions that silently corrupt a build if they're wrong are the ones that never go auto — by design, possibly forever.
 
 Parallelism comes from **lanes, not from inside a build**: each concurrent task is its own git worktree, running beside the others. The loop above them stays single-minded; the fan-out is structural.
 
@@ -202,6 +205,7 @@ For a tiny task (typo, isolated bug) the loop fits in 5-15 minutes. For a multi-
 | `/mar:session-list` | All active and archived sessions |
 | `/mar:retrospect <id>` | Post-archive audit; surfaces framework feedback for the maintainer |
 | `/mar:program-start` | Birth a program: visionary + skeptic spar over the spine, you arbitrate |
+| `/mar:program-yolo` | Birth + build a program end-to-end, fully autonomously, from a single PRD seed |
 | `/mar:program-graduate` | Retire a program once the app stands on its own |
 
 There are more (idea capture, session resume, the rest of the program tier, between-session machinery). See `.claude/commands/mar/` after install, or the full spec at `ops/workflow/README.md`.
@@ -259,7 +263,7 @@ uv run --project ~/repos/marauders-mischief mar init
 
 ## Status
 
-Pre-release (v0.16.0). The build loop is hardened end-to-end and the PR-native flow is live. The last few releases added the program tier (v0.14), an opt-in second reviewer from a rival model (v0.15), and — newest — a Cursor CLI adapter plus one-session-per-worktree parallelism (v0.16; see `docs/cursor-adapter-design.md`). Smoke-test against a throwaway repo before you trust it on anything you'd miss.
+Pre-release (v0.17.0). The build loop is hardened end-to-end and the PR-native flow is live. The last few releases added the program tier (v0.14), an opt-in second reviewer from a rival model (v0.15), a Cursor CLI adapter plus one-session-per-worktree parallelism (v0.16; see `docs/cursor-adapter-design.md`), and — newest — YOLO mode (v0.17): fully autonomous, PRD-seeded program runs via `/mar:program-yolo`. Smoke-test against a throwaway repo before you trust it on anything you'd miss.
 
 Each minor release hardens one stage. See the roadmap below or the GitHub Releases page for what landed when.
 
@@ -282,6 +286,7 @@ Shipped:
 - **v0.14** — program tier: a 4th level above session, a persistent spine for multi-session greenfield builds; all sub-agents baselined to Opus 4.8
 - **v0.15** — opt-in cross-model review: a second reviewer (Codex / GPT-5.5) at Stage 5, advisory, never gating — a different model catches what yours won't
 - **v0.16** — Cursor CLI adapter (dual-install, one shared spine, both front doors); one active session per working tree (parallel sessions live in separate worktrees)
+- **v0.17** — YOLO mode (`/mar:program-yolo`): fully autonomous, PRD-seeded program runs — birth + slice-chaining driver, contract changes park instead of halting; safety floor (KILL, contract-decisions, graduation) stays human
 
 Next:
 

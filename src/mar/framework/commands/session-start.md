@@ -6,17 +6,19 @@ You are starting a new development session. The goal is: $ARGUMENTS
 
 ## Step 0 — Parse optional flags out of $ARGUMENTS
 
-Before treating $ARGUMENTS as the goal, parse three optional flags from anywhere in the string:
+Before treating $ARGUMENTS as the goal, parse these optional flags from anywhere in the string:
 
 - `--kind <value>` — pre-selects the Kind answer (Step 1, Question 2). Valid values: `greenfield`, `new-feature`, `refactor`, `bug`, `infra-ops`. If invalid, error and stop.
 - `--roles <comma-list>` — overrides the role roster derived from `kind`. Comma-separated names from: `product`, `domain`, `prior-art`, `ux`, `ops`, `skeptic`. Must include at least `skeptic` (skeptic always runs). Unknown role names error out.
 - `--program <id>` — links this session to a program (the 4th tier). The session becomes a **slice-session** of that program. See Step 0p.
+- `--autonomy <value>` — pre-selects the Autonomy answer (Step 1, Question 4) non-interactively. Valid values: `interactive`, `normal`, `streamlined`, `autonomous`. If invalid, error and stop. This is how the yolo driver (`/mar:program-yolo`) launches slices hands-off.
 
 After parsing, strip the flag and its value from $ARGUMENTS. Treat whatever remains as the goal text.
 
 If `--kind` was passed: skip Question 2 in Step 1; use the passed value.
 If `--roles` was passed: skip the kind→roles mapping and use the passed list.
 If `--program` was passed: run Step 0p before Step 1; it adjusts several defaults.
+If `--autonomy` was passed: skip Question 4 in Step 1; use the passed value.
 
 ## Step 0p — Program linkage (only when `--program <id>` was passed)
 
@@ -42,6 +44,14 @@ the externalized memory; this session is one fresh, amnesiac-but-sharp slice.
      strategist defaults to it (see plan.md program grounding).
    - **Kind defaults `greenfield`** for the skeleton; thickening slices default
      `new-feature`. The user can override.
+   - **Yolo programs run hands-off.** If the program's `charter.md` frontmatter
+     has `autonomy: yolo`, this slice is part of a fully-autonomous build:
+     default `--autonomy autonomous` (skip Question 4 — there is no human to ask)
+     and skip Question 3 (guidance → `light`). The driver normally passes
+     `--autonomy autonomous` explicitly anyway; this default covers a slice
+     started directly against a yolo program. Record `program_autonomy: yolo` in
+     the session timeline so downstream gates (plan/approve) treat drift as
+     *park-not-halt* (see `plan.md` / `approve.md`).
 
 ## Step 0.5 — Precondition: one active session per working tree
 
@@ -133,7 +143,7 @@ Store the resulting roster as a comma-separated string (no spaces) for `{{ROLES}
   - `normal` — balanced
   - `deep` — more questions for uncertain terrain
 
-### Question 4 — Autonomy
+### Question 4 — Autonomy (skip if `--autonomy` was passed in Step 0, or the linked program is yolo)
 
 Controls which gates pause for human input across the whole loop. See `ops/workflow/README.md` for the full gate matrix.
 

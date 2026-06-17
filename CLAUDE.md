@@ -141,6 +141,18 @@ single-track v1: birth (`/mar:program-start`) → spine-linked slice-sessions
 (`/mar:program-graduate`). It ships new `program-*` commands, a
 `visionary-research-agent`, spine templates under `framework/templates/program/`,
 and the first hook test (`tests/test_check_scope.py`). Design rationale lives in
-`program-tier-design.md` (rev 2). Deferred until a real dogfood run: `program-respar`,
-yolo mode, worktree parallelism, and the two prototype algorithms (read-path
-retrieval, change-impact analysis).
+`program-tier-design.md` (rev 2).
+
+**YOLO mode** (`/mar:program-yolo`, v1) layers fully-autonomous, PRD-seeded program
+runs on top of that structure without changing it: a north-star spec is the single
+seed → autonomous birth (`program-start --yolo`, gates auto-pass; a moat KILL still
+halts) → a built-in driver chains autonomous slices off the build sequence → stops
+at the graduation gate (graduation stays human). Contract/charter changes are never
+auto-decided even here — they **park** to `pending-reframes.md` and the build flows
+around them (`local`), or halt dependents (`foundational`); `--drift-policy
+auto-decide` batch-clears the queue for throwaway test programs only. The drift-park
+hooks live in `plan.md`/`approve.md`, gated on `charter.md` frontmatter `autonomy: yolo`.
+
+Still deferred until a real dogfood run: `program-respar`, worktree parallelism, and
+the two prototype algorithms (read-path retrieval, change-impact analysis — yolo's
+blast-radius classification is a hand-rolled heuristic until the latter lands).

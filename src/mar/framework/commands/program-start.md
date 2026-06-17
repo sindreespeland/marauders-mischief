@@ -5,9 +5,18 @@ description: Birth a program — the 4th tier above session/phase/stage, for lar
 You are birthing a **program**: a persistent memory spine above sessions, for a
 large, production-ready greenfield app built over many sessions. The seed is: $ARGUMENTS
 
-This is the most human-directed moment in the whole framework. **It is never
-autonomous, in any mode.** You do not build anything here — you produce a living
-charter through staged strawman-and-react sparring.
+This is the most human-directed moment in the whole framework. By default **it is
+never autonomous** — you do not build anything here; you produce a living charter
+through staged strawman-and-react sparring.
+
+**The one exception is yolo mode** (`autonomous-program`), invoked *only* by
+`/mar:program-yolo` with `--yolo <prd-file>`. That is a deliberately-authorized
+autonomous birth seeded by a PRD — distinct from an *accidental* autonomous
+invocation, which must still refuse. When `--yolo` is present, follow the
+**Yolo birth** overrides in each stage below; everything else (stage order,
+artifacts, the spine written at E) is identical. If you reach this command from an
+autonomous context **without** `--yolo`, refuse and tell the user to run it
+directly (see Rules).
 
 ## Two inviolable rules (apply to every stage)
 
@@ -21,13 +30,39 @@ charter through staged strawman-and-react sparring.
    proposal — never an open "what do you want?" — and never assume the user
    already holds the architecture. You architect *with* them.
 
+## Yolo birth — per-stage overrides (only when `--yolo <prd-file>` was passed)
+
+In yolo mode the human is not in the loop. Run **every stage in order, producing
+every artifact**, but apply these overrides. The two inviolable rules still hold;
+the seed is the PRD, and *you* arbitrate where the human normally would.
+
+| Stage | Human-mode gate | Yolo override |
+|---|---|---|
+| 0 Risk read | (no gate) | unchanged |
+| A Intake | prompt user to dump the idea | **no prompt** — the PRD file content *is* the intake. Still emit gaps/proposed-fills/thin-spots to `birth/intake.md`; resolve the gaps yourself with the most defensible assumption and record each as an `assumption` in `birth/intake.md`. |
+| B Moat kill-gate | human GO/PIVOT/KILL | **auto-pass GO and PIVOT** (on PIVOT, re-run once with the chosen angle, then continue). **KILL still halts** — do not autonomously build something research says shouldn't exist; write `birth/moat.md`, report the KILL verdict, and stop. |
+| C Architecture sparring | user arbitrates the vision↔skeptic range | **you arbitrate** — converge on the subsystem map yourself, favoring the production-grade middle; never average. Record the pick + why in `birth/architecture.md`. |
+| D Skeleton / sequence / NFR | user picks among 2-3 skeleton candidates | **you pick** the narrowest candidate that still exercises every seam; record the rejected candidates + rationale in `birth/skeleton.md`. |
+| E Birth gate | human `/mar:approve program` | **auto-approve** — run the coherence skeptic, then execute the `/mar:approve program` write-spine steps inline. |
+
+After E, write yolo config into the spine and hand back to the driver (see the
+**Yolo handoff** step). Do **not** print the human "Next: /mar:session-start"
+line — the driver continues from here.
+
 ## Step 0 — Preflight
 
+0. **Parse `--yolo <prd-file>`** out of `$ARGUMENTS` if present. The path must
+   exist and be non-empty (error and stop otherwise). Read its full content as
+   the **seed/intake**; the remaining `$ARGUMENTS` (if any) is ignored. Set
+   `MODE=yolo`. Also parse `--drift-policy <park-halt|auto-decide>` (default
+   `park-halt`) — recorded into the spine for the driver. If `--yolo` is absent,
+   `MODE=human` and the seed is `$ARGUMENTS` as before.
 1. Resolve a program id: `<kebab-slug>` from the seed (2-4 words). If
    `sessions/programs/active/<id>/` already exists, suffix `-2`, `-3`, …
 2. Do NOT create the spine yet — it is written only at Stage E, after the user
-   approves. Hold all stage outputs in `sessions/programs/active/<id>/birth/`
-   (create that dir now; it is archived into the spine or discarded at the end).
+   approves (in yolo, after auto-approve). Hold all stage outputs in
+   `sessions/programs/active/<id>/birth/` (create that dir now; it is archived
+   into the spine or discarded at the end).
 
 Print breadcrumb at the top of every stage:
 ```
@@ -174,8 +209,26 @@ On `/mar:approve program`:
    `## Read this first`. Record the issue number in `charter.md` frontmatter.
    Hard-block on non-zero `gh` exit; surface stderr.
 4. Archive `birth/` notes under the spine for provenance.
+5. **Yolo config (MODE=yolo only).** Add to `charter.md` frontmatter:
+   `autonomy: yolo`, `drift_policy: <park-halt|auto-decide>`, and
+   `prd_source: <prd-file path>`. (In human mode these keys are omitted; their
+   absence means a normally-gated program.) This frontmatter is what every later
+   command reads to know the program runs hands-off and how to treat drift.
 
-## Step — Report
+## Step — Yolo handoff (MODE=yolo only)
+
+Do not stop. Print a compact birth summary, then **return control to
+`/mar:program-yolo`'s build loop** with the program id — the driver picks the
+first slice off the build sequence and keeps going. (When invoked standalone in
+human mode, skip this step and use Step — Report instead.)
+
+```
+[program: <id> | born (yolo) | drift-policy: <policy>]
+  subsystems: <N>  skeleton: <one line>  seam contracts: <K>  build queue: <S> slices
+→ driver: building slice 1/<S>
+```
+
+## Step — Report (human mode)
 
 ```
 Program born: <id>
@@ -189,8 +242,13 @@ Next: /mar:session-start --program <id>   (builds the walking skeleton first)
 
 ## Rules
 
-- **Never autonomous.** Birth and the moat gate are human, in every mode. If
-  invoked from an autonomous context, refuse and tell the user to run it directly.
+- **Never autonomous — except authorized yolo.** Birth and the moat gate are
+  human in every mode *unless* invoked with `--yolo <prd-file>` (only
+  `/mar:program-yolo` does this), the deliberately-authorized PRD-seeded path. If
+  invoked from an autonomous context **without** `--yolo`, refuse and tell the
+  user to run it directly. Even in yolo, a **KILL** verdict at Stage B halts —
+  yolo removes the human from *gating*, not from the floor that says "don't build
+  a dead idea."
 - **Deltas only, never restate.** Enforce rule 1 at every stage.
 - **Most ideas die at B.** A KILL is a success, not a failure.
 - Do NOT write to `.brain/` — that is the graduation sink, written only at

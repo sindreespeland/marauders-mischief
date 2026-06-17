@@ -75,6 +75,7 @@ files:
   # Framework: program tier (/mar:program-*) — 4th level above session
   # ============================================================
   - { source: commands/program-start.md,    target: .claude/commands/mar/program-start.md,    class: framework }
+  - { source: commands/program-yolo.md,     target: .claude/commands/mar/program-yolo.md,     class: framework }
   - { source: commands/program-list.md,     target: .claude/commands/mar/program-list.md,     class: framework }
   - { source: commands/program-status.md,   target: .claude/commands/mar/program-status.md,   class: framework }
   - { source: commands/program-reground.md, target: .claude/commands/mar/program-reground.md, class: framework }

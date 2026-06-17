@@ -38,6 +38,7 @@ in flight, which is next) and combine with `integration-state.md`.
 ```
 Program: <id> — <outcome one-liner>
   status: active | graduated
+  mode: <human-gated | yolo (drift-policy: <policy>)>   ← from charter frontmatter `autonomy`
   last activity: <date>
 
 Architecture
