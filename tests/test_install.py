@@ -197,6 +197,19 @@ def test_cursor_hooks_reference_shared_ops_scripts(tmp_path: Path) -> None:
     assert "ops/workflow/scripts/check-scope.py" in cmd
 
 
+def test_cursor_cli_json_has_no_version_key(tmp_path: Path) -> None:
+    # Cursor's project-config schema (.cursor/cli.json) REJECTS a top-level
+    # `version` key ("Unrecognized key(s)"), unlike the hooks schema which
+    # requires one. A stray `version` here makes cursor-agent refuse to start.
+    init_repo(tmp_path, adapter_name="both", project_name="dual")
+    cli = json.loads((tmp_path / ".cursor/cli.json").read_text())
+    assert "version" not in cli, "cursor cli.json must not carry a `version` key"
+    assert "permissions" in cli
+    # The hooks schema is different — it legitimately keeps `version`.
+    hooks = json.loads((tmp_path / ".cursor/hooks.json").read_text())
+    assert hooks.get("version") == 1
+
+
 def test_init_target_cursor_lays_down_shared_base(tmp_path: Path) -> None:
     # Cursor reads .claude/agents/ + CLAUDE.md, so a cursor install still needs them.
     init_repo(tmp_path, adapter_name="cursor", project_name="c")
