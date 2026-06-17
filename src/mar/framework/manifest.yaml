@@ -114,6 +114,7 @@ files:
   - { source: scripts/workflow/create-phase-pr.sh,     target: ops/workflow/scripts/create-phase-pr.sh,     class: framework }
   - { source: scripts/workflow/current-session.sh,     target: ops/workflow/scripts/current-session.sh,     class: framework }
   - { source: scripts/workflow/set-session.sh,         target: ops/workflow/scripts/set-session.sh,         class: framework }
+  - { source: scripts/workflow/yolo-run.sh,            target: ops/workflow/scripts/yolo-run.sh,            class: framework }
 
   - { source: templates/workflow/session.md.template,          target: ops/workflow/templates/session.md.template,          class: framework }
   - { source: templates/workflow/briefing.md.template,         target: ops/workflow/templates/briefing.md.template,         class: framework }

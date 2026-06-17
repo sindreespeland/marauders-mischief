@@ -30,6 +30,31 @@ slice's tests/CI + the `contract-drift` safeguard; **state** = the spine
 (`charter.md` build sequence, `integration-state.md`, `pending-reframes.md`);
 **stop** = queue drained → graduation gate, or foundational reframe, or cap.
 
+## Cost cap — the hard dollar stop lives at launch, not here
+
+A running session can't meter its own spend on either harness, so the **real
+money cap is set when the headless process is launched** — not by this command.
+Use the launcher to get a true "stop at $N" overnight run:
+
+```
+bash ops/workflow/scripts/yolo-run.sh <prd-file> --budget-usd 100 --max-hours 8
+```
+
+- **Claude Code** — `--budget-usd` maps to `claude -p --max-budget-usd`, a genuine
+  hard stop: when cumulative API spend hits the limit the whole run ends. This is
+  the simple "stop at $100" you want. (Requires API-key auth; subscriber auth
+  can't use it. Set a workspace spend limit in the console as a second backstop.)
+- **Cursor CLI** — has **no per-run dollar cap** and emits no cost in its output,
+  so a $-per-run stop is **not enforceable**. The launcher refuses to fake it: on
+  the `cursor` harness it enforces only the wall-clock `--max-hours`, and your
+  money backstop must be account-level (on-demand billing **OFF**, or a monthly
+  dashboard spend limit) set *before* the run.
+
+The in-band `--budget hours=H` / `--budget slices=N` flags below are the
+*graceful* layer — the driver halts at a clean slice boundary — beneath the hard
+process cap. They are the only per-run levers that work identically on both
+harnesses.
+
 ## Step 0 — Parse arguments
 
 From `$ARGUMENTS`:
@@ -43,6 +68,14 @@ From `$ARGUMENTS`:
     disables the one safety rail that protects ratified contracts.
 - **`--max-slices <N>`** (optional cap; default: no cap beyond the build queue) —
   a runaway backstop.
+- **`--budget <spec>`** (optional, in-band graceful caps the driver enforces at a
+  slice boundary). Comma-separated keys:
+  - `hours=H` — wall-clock: record the start time on first entry; once `H` hours
+    have elapsed, halt at the next slice boundary (do not start a new slice).
+  - `slices=N` — same as `--max-slices N` (alias; if both given, the smaller wins).
+  These are *graceful in-band* stops — they halt cleanly between slices. They do
+  **not** cap dollars; the hard $ stop is the launch flag (see "Cost cap" above).
+  Record the active `--budget` into the spine so a resumed run keeps the same caps.
 
 ## Step 1 — Yolo birth
 
@@ -106,8 +139,14 @@ Repeat until a stop condition (Step 3) fires:
      go to Step 3 (halt). These are the always-on floor; yolo does not override
      them.
 
-6. **Cap check.** If `--max-slices` was set and that many slices have been
-   attempted, go to Step 3 (halt).
+6. **Budget / cap check (at the slice boundary).** Before starting the next
+   slice, halt to Step 3 if any in-band cap is reached:
+   - `--max-slices N` (or `--budget slices=N`) — that many slices attempted.
+   - `--budget hours=H` — `H` hours elapsed since the run's recorded start.
+   These are the graceful stops. The hard dollar cap is enforced *outside* this
+   loop by the launch flag (`--max-budget-usd` via `yolo-run.sh`); if it trips,
+   the whole process exits mid-slice — that's expected and the run is resumable
+   (`/mar:program-yolo <prd-file>` picks up from spine state).
 
 ## Step 3 — Stop
 
@@ -130,6 +169,12 @@ Determine why the loop ended and act:
 
 - **Foundational reframe parked** → halt regardless of policy. Report it and
   point to `/mar:program-reground <id>`.
+
+- **Budget / cap reached** (`--budget hours=`/`slices=` or `--max-slices`) → halt
+  cleanly; the build is incomplete but the spine is consistent. Report how many
+  slices remain and that re-running `/mar:program-yolo <prd-file>` (with a fresh
+  budget) resumes. (A hard `--max-budget-usd` trip is a *process* exit handled by
+  the harness, not this branch — same resume story.)
 
 - **Safeguard / cap** → halt. Report the specific safeguard (or the cap) and
   what the human must resolve before re-running `/mar:program-yolo`.
