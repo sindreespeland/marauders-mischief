@@ -265,7 +265,7 @@ uv run --project ~/repos/marauders-mischief mar init
 
 ## Status
 
-Pre-release (v0.18.0). The build loop is hardened end-to-end and the PR-native flow is live. The last few releases added the program tier (v0.14), an opt-in second reviewer from a rival model (v0.15), a Cursor CLI adapter plus one-session-per-worktree parallelism (v0.16; see `docs/cursor-adapter-design.md`), YOLO mode (v0.17): fully autonomous, PRD-seeded program runs via `/mar:program-yolo`, and — newest — a YOLO launcher with a hard cost cap (v0.18; `yolo-run.sh --budget-usd`). Smoke-test against a throwaway repo before you trust it on anything you'd miss.
+Pre-release (v0.18.1). The build loop is hardened end-to-end and the PR-native flow is live. The last few releases added the program tier (v0.14), an opt-in second reviewer from a rival model (v0.15), a Cursor CLI adapter plus one-session-per-worktree parallelism (v0.16; see `docs/cursor-adapter-design.md`), YOLO mode (v0.17): fully autonomous, PRD-seeded program runs via `/mar:program-yolo`, and — newest — a YOLO launcher with a hard cost cap (v0.18; `yolo-run.sh --budget-usd`). Smoke-test against a throwaway repo before you trust it on anything you'd miss.
 
 Each minor release hardens one stage. See the roadmap below or the GitHub Releases page for what landed when.
 
@@ -290,6 +290,7 @@ Shipped:
 - **v0.16** — Cursor CLI adapter (dual-install, one shared spine, both front doors); one active session per working tree (parallel sessions live in separate worktrees)
 - **v0.17** — YOLO mode (`/mar:program-yolo`): fully autonomous, PRD-seeded program runs — birth + slice-chaining driver, contract changes park instead of halting; safety floor (KILL, contract-decisions, graduation) stays human
 - **v0.18** — YOLO launcher with a hard cost cap (`yolo-run.sh --budget-usd N`): real per-run dollar stop on Claude Code (`--max-budget-usd`); wall-clock + account-limit guidance on Cursor (no native per-run $ cap); in-band `--budget hours=/slices=` graceful halts
+- **v0.18.1** — fix: shipped `.cursor/cli.json` carried an invalid top-level `version` key that made `cursor-agent` refuse to start ("Unrecognized key"); removed it (hooks.json correctly keeps `version`)
 
 Next:
 
