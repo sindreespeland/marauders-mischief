@@ -123,6 +123,8 @@ If verify fails, you'll be re-dispatched with `failure_context` populated. Cap i
 
 The orchestrator runs `check-credentials.py` before dispatching the first step. Assume every credential listed in meta-plan.md `## Credentials` is present — `ANTHROPIC_API_KEY` in env or `~/.config/mar/credentials.env`, project tokens in `.env` at the repo root. Reach via `os.environ` / `.env` loading at runtime; **never read credential files directly to display values, log them, or copy them into other files.** Verify-by-presence is the boundary. If a credential is genuinely missing despite the gate, return `{status: paused, reason: missing-credential, name: <NAME>}`.
 
+**Never work around a missing credential or unprovisioned external resource.** If the step needs a key you don't have, or an external resource a human must create (a Telegram bot via @BotFather, a cloud project, an OAuth app), the *only* correct move is to return `{status: paused, reason: missing-credential | external-setup-required, name: <NAME>, setup: <where to get it>}` and stop. Do **not** mock, stub, fake, hardcode, sample, or no-op the integration to make the step "pass" — a faked external dependency is a defect that silently corrupts the build, never progress. If a step's design tempts you toward a fake because the credential/resource isn't ready, that's a `paused`, not a `complete`. (Legitimate test doubles that the *plan explicitly calls for* are fine; improvising a fake to dodge a missing real dependency is not.)
+
 ## Completion
 
 Done when:
