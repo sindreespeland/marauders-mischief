@@ -130,6 +130,14 @@ When a safeguard fires, the orchestrator surfaces the reason and stops. **Don't 
 
 **Credentials & external setup — never improvise.** If a build needs a credential it doesn't have, or an external resource a human must create (a Telegram bot, a cloud project, an OAuth app), the *only* correct action is to fire `external-setup-required`, surface exactly what's needed (by name, never a value) plus where to get it, and **wait**. Do **not** mock, stub, fake, hardcode, sample, or skip the integration to make a step "pass" — a faked external dependency is a defect that silently corrupts the build, not progress. This holds in every mode, including `autonomous`/yolo, where it pauses the run for resume rather than asking interactively.
 
+## Credentials & capabilities
+
+Provisioned credentials are described in the catalog at `~/.config/mar/credentials.catalog.yaml` (if present) — names + purpose only, never values.
+
+- **It's a nudge, not a fence.** Where a catalogued service fits the job, lean toward it (it's what's already provisioned and known to work). But greenfield work legitimately needs many things — you remain free to introduce other libraries, services, and tools when the work genuinely calls for it. The catalog biases your choices; it does not cap them.
+- **Use values at runtime only**, via `os.environ` / `.env` loading — global keys resolve from `~/.config/mar/credentials.env`, project keys from the repo `.env`. Never read, print, log, or copy credential values.
+- **The one firm line is about *missing credentials*, not tech choice.** Adding a new library, or calling a free / no-auth API, is fine. But if an approach needs a **credential or human-created resource you don't have**, don't improvise around it — fire `external-setup-required` and pause (see Safeguards above).
+
 ## Repo map
 
 ```
