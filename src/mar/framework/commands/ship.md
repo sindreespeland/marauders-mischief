@@ -64,17 +64,19 @@ Refine itself doesn't know about checkpoints. The orchestrator owns the safety b
    python3 ops/workflow/scripts/check-credentials.py --session <id> --json
    ```
    - Exit 0: all declared credentials present. Continue to Step 2.
-   - Exit 1: parse the JSON `missing` array. For each missing credential, surface via `AskUserQuestion`:
-     ```
-     Missing: <NAME> (scope=<global|project>)
-       location: <path>
-       setup:    <one-liner from meta-plan>
+   - Exit 1: parse the JSON `missing` array. Handle by autonomy mode:
+     - **`interactive` / `normal` / `streamlined`** — for each missing credential, surface via `AskUserQuestion`:
+       ```
+       Missing: <NAME> (scope=<global|project>)
+         location: <path>
+         setup:    <one-liner from meta-plan>
 
-     Options:
-       I've set it now — re-check
-       Abort the session
-     ```
-     Loop until either all-present (continue) or user aborts (`status: paused`, `last_activity: now`, stop).
+       Options:
+         I've set it now — re-check
+         Abort the session
+       ```
+       Loop until either all-present (continue) or user aborts (`status: paused`, `last_activity: now`, stop).
+     - **`autonomous` / yolo** — there is no human to ask, so do **not** loop on `AskUserQuestion`. Fire the **`external-setup-required` safeguard**: set `status: paused`, `last_activity: now`, append a timeline note, and **stop** with a clear, value-free surface listing each missing `<NAME>`, its `location`, and the `setup:` one-liner (so the human knows exactly what to create/obtain — e.g. a `TELEGRAM_BOT_TOKEN` via @BotFather). The run is resumable: once the human adds the credential to its location, re-invoking the driver (`/mar:program-yolo <prd>`) continues from spine state. **Never** proceed by mocking, stubbing, or skipping the credentialed integration to clear the gate.
    - The script verifies presence-by-name only, never reads values. If the session has `## Credentials` set to `none`, the gate trivially passes.
 
 6. **Branch precondition** (v0.13.1, hard-blocking). Each phase = one branch + one PR; the orchestrator handles the branch so the user doesn't have to switch manually.

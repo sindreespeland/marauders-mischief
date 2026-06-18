@@ -76,7 +76,9 @@ with the framing, not just the phases.>
 
 ## Credentials
 
-Session-level credentials roster (the union of credentials needed across all phases). The pre-execute gate (`ops/workflow/scripts/check-credentials.py`) verifies presence of each `name` in its `location` before the first execute stage runs. Hard-blocking: if any are missing, the orchestrator pauses and asks via AskUserQuestion. Verify-by-presence only — agents never read secret values.
+Session-level credentials roster (the union of credentials needed across all phases). The pre-execute gate (`ops/workflow/scripts/check-credentials.py`) verifies presence of each `name` in its `location` before the first execute stage runs. Hard-blocking: if any are missing, `interactive`/`normal`/`streamlined` pause and ask via AskUserQuestion; `autonomous`/yolo fire the `external-setup-required` safeguard, pause the run with a value-free surface, and resume once the human provides it. Verify-by-presence only — agents never read secret values.
+
+**Declare every external integration's credential here — don't let the build mock around it.** If any phase will talk to an external service (LLM API, Supabase, Telegram, a deploy target, …), its credential MUST be listed in this roster so the gate catches a missing one *before* build. The build is forbidden from mocking/stubbing/faking/skipping a credentialed integration to dodge a missing key (see CLAUDE.md safeguards) — so an undeclared external dependency is a planning bug. Include resources a human must *create*, not just keys to paste (e.g. a Telegram bot via @BotFather): list the resulting token with its `setup:` pointing at the human step.
 
 `scope`:
   - `global` — reusable across projects (e.g. ANTHROPIC_API_KEY, OPENAI_API_KEY, GITHUB_TOKEN). Lives in `~/.config/mar/credentials.env` or shell env. The script searches process env, that file, then ~/.bashrc / ~/.zshrc / ~/.profile.

@@ -115,6 +115,7 @@ The framework can pause a session on any of these, in every autonomy mode includ
 - scope violation (write outside plan's `## Scope`)
 - refine-protected-surface write attempt (tests, fixtures, snapshots, evals)
 - secret-file write attempt
+- external-setup-required (a needed credential is missing, or an external resource needs a human to create it — e.g. a Telegram bot via @BotFather, a cloud project). Pause and wait for the human.
 - refine-regression-wall (refine round introduced a new failure → reverted)
 - verify-escalation (verify-fail with `route: replan` or `route: user`)
 - review-wall / tester-fail-cap (Stage 5 round caps)
@@ -126,6 +127,8 @@ The framework can pause a session on any of these, in every autonomy mode includ
 - `phase-research-wall` / `phase-plan-review-wall` (skeptic blockers unresolved)
 
 When a safeguard fires, the orchestrator surfaces the reason and stops. **Don't try to work around it.** Either fix the underlying state (e.g., complete the manual step, resolve the question), iterate the plan, or escalate.
+
+**Credentials & external setup — never improvise.** If a build needs a credential it doesn't have, or an external resource a human must create (a Telegram bot, a cloud project, an OAuth app), the *only* correct action is to fire `external-setup-required`, surface exactly what's needed (by name, never a value) plus where to get it, and **wait**. Do **not** mock, stub, fake, hardcode, sample, or skip the integration to make a step "pass" — a faked external dependency is a defect that silently corrupts the build, not progress. This holds in every mode, including `autonomous`/yolo, where it pauses the run for resume rather than asking interactively.
 
 ## Repo map
 
