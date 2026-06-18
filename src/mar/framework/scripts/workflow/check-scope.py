@@ -19,12 +19,18 @@ Stale-lock defenses (also fail-open):
 Stdlib only — no deps. Invoked per-tool-call, so it must be fast.
 """
 
-import json
 import os
 import re
 import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+
+# Harness I/O lives in a sibling module so this hook stays harness-agnostic: it
+# reads a normalized (tool_name, tool_input) and calls emit_allow/emit_deny
+# without caring whether it runs under Claude Code or Cursor CLI. The script's
+# own directory is on sys.path[0] when invoked as `python3 .../check-scope.py`,
+# so the plain import resolves to ops/workflow/scripts/harness.py.
+from harness import emit_allow, emit_deny, is_write_tool, read_event
 
 ROOT = Path(__file__).resolve().parents[3]
 SESSION_POINTER = ROOT / ".claude" / ".current-session"
@@ -38,20 +44,6 @@ STALE_HOURS = 2
 # Statuses that mean "no scope enforcement needed" — the user/framework has
 # explicitly stepped out of scope-enforced execution.
 INACTIVE_STATUSES = {"paused", "archived", "complete", "completed", "stopped"}
-
-# Which harness invoked this hook. The Cursor `.cursor/hooks.json` sets
-# `MAR_HARNESS=cursor`; Claude Code leaves it unset. The two harnesses pass
-# different JSON on stdin and expect a different block signal, so the hook
-# normalizes input and emits the right deny shape per harness. The Claude path
-# is the default and unchanged.
-HARNESS = os.environ.get("MAR_HARNESS", "claude").strip().lower()
-
-# Cursor's write/edit tool names (best-effort — verify against a live Cursor
-# release). Under Cursor the hook only enforces for these; any unrecognized tool
-# falls open, so a misnamed tool degrades to "no enforcement", never a wrong block.
-CURSOR_WRITE_TOOLS = frozenset(
-    {"edit_file", "write", "write_file", "create_file", "search_replace", "apply_patch"}
-)
 
 
 def resolve_session_id() -> str | None:
@@ -120,27 +112,6 @@ REFINE_PROTECTED_SURFACES = [
     "**/fixtures/**/*.csv",
     "**/fixtures/**/*.json",
 ]
-
-
-def emit_allow() -> None:
-    sys.exit(0)
-
-
-def emit_deny(reason: str) -> None:
-    # Cursor blocks a tool call on exit code 2 (reason read from stderr); Claude
-    # Code blocks via a JSON permissionDecision on stdout with exit 0.
-    if HARNESS == "cursor":
-        print(f"[check-scope] {reason}", file=sys.stderr)
-        sys.exit(2)
-    out = {
-        "hookSpecificOutput": {
-            "hookEventName": "PreToolUse",
-            "permissionDecision": "deny",
-            "permissionDecisionReason": reason,
-        }
-    }
-    print(json.dumps(out))
-    sys.exit(0)
 
 
 def warn(msg: str) -> None:
@@ -286,36 +257,13 @@ def target_rel_path(tool_input: dict) -> str | None:
     return str(p)
 
 
-def load_input() -> dict:
-    try:
-        return json.loads(sys.stdin.read() or "{}")
-    except json.JSONDecodeError:
-        return {}
-
-
 def main() -> None:
-    data = load_input()
-
-    if HARNESS == "cursor":
-        # Cursor's preToolUse fires for every tool and uses different field names.
-        # Only enforce for recognized write/edit tools; everything else falls open.
-        tool = data.get("tool_name") or data.get("tool") or data.get("name") or ""
-        tool_input = (
-            data.get("tool_input")
-            or data.get("arguments")
-            or data.get("args")
-            or data.get("input")
-            or {}
-        )
-        if not isinstance(tool_input, dict):
-            tool_input = {}
-        if tool not in CURSOR_WRITE_TOOLS:
-            emit_allow()
-    else:
-        tool = data.get("tool_name", "")
-        if tool not in ("Edit", "Write", "MultiEdit"):
-            emit_allow()
-        tool_input = data.get("tool_input") or {}
+    # Both harnesses fire with the same stdin shape and PascalCase tool names;
+    # the harness module owns which tools are writes and the allow/deny envelope.
+    # Cursor's preToolUse fires for every tool, so non-write tools fall open here.
+    tool, tool_input = read_event()
+    if not is_write_tool(tool):
+        emit_allow()
 
     rel = target_rel_path(tool_input)
     if rel is None:

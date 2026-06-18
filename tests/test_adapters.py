@@ -73,7 +73,7 @@ def test_claude_adapter_exposes_merge_strategies() -> None:
 def test_cursor_validate_target_accepts_cursor_and_neutral_prefixes() -> None:
     adapter = CursorAdapter()
     adapter.validate_target(".cursor/hooks.json")
-    adapter.validate_target(".cursor/commands/mar/plan.md")
+    adapter.validate_target(".cursor/commands/mar-plan.md")
     adapter.validate_target(".cursor/cli.json")
     adapter.validate_target("ops/workflow/scripts/check-scope.py")
     adapter.validate_target("sessions/active/.gitkeep")

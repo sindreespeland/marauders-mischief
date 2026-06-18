@@ -29,7 +29,7 @@ files on top of the existing `.claude/` payload rather than re-emitting everythi
 | Subagents | `.claude/agents/*.md` (`tools`, `model`) | reads `.claude/agents/`; native `.cursor/agents/*.md` (`readonly`, `is_background`) | low — reuse `.claude/`; lose per-agent tool allowlist |
 | MCP | `.mcp.json` (`mcpServers`) | `.cursor/mcp.json` (`mcpServers`) | trivial — same schema |
 | Permissions | `settings.json → permissions` | `.cursor/cli.json → permissions` (`Shell` vs `Bash`) | easy |
-| Commands | `.claude/commands/mar/*.md` + frontmatter | `.cursor/commands/*.md`, **plain MD**, `$1/$2` | medium — strip frontmatter, no namespace |
+| Commands | `.claude/commands/mar/*.md` + frontmatter → `/mar:*` | `.cursor/commands/mar-*.md`, **plain MD**, `$ARGUMENTS` → `/mar-*` | medium — strip frontmatter; flatten + `mar-` prefix (no `:`-namespace) |
 | **Hooks** | `settings.json → hooks` (~8 events) | **`.cursor/hooks.json`** (~18 events, JSON stdin/stdout) | **heavy — the real work** |
 
 **Capability losses to accept in v1:** no per-subagent tool allowlist (only
@@ -39,20 +39,22 @@ commands fall back to typed input).
 ## 3. The heavy lift — hooks
 
 mar's spine runs on 4 hooks. Cursor has all the needed events but in a separate
-file, with different names and a JSON-stdin/stdout protocol (exit-code-2-blocks is
-shared).
+file, with different names. **The event→event mapping below was verified live
+against `cursor-agent` 2026.06** (see §9 for the probe findings — several v1
+assumptions were wrong):
 
 | mar hook | Claude event | Cursor event | Notes |
 |---|---|---|---|
-| memory inject | `SessionStart` | `sessionStart` | can inject `additional_context` |
-| memory flush | `Stop` | `stop` | **dropped on Cursor Cloud Agents** |
+| memory inject | `SessionStart` | `sessionStart` | inject via top-level `{"additional_context": …}` (NOT Claude's `hookSpecificOutput` wrapper) — verified to reach the agent |
+| memory flush | `Stop` | **`sessionEnd`** | `stop` does **not** fire in the CLI; `sessionEnd` does and carries `session_id`+`transcript_path`. (Both dropped on Cursor Cloud Agents.) |
 | pre-compact | `PreCompact` | `preCompact` | — |
-| scope enforce (`check-scope.py`) | `PreToolUse` (Edit\|Write) | `preToolUse` / `beforeReadFile` | return `{"permission":"deny"}`; same exit-2 convention |
+| scope enforce (`check-scope.py`) | `PreToolUse` (Edit\|Write) | `preToolUse` | **same stdin shape as Claude** (`tool_name`/`tool_input.file_path`, PascalCase `Write`/`Delete`); block via `{"permission":"deny","agent_message":…}` on exit 0 |
 
-Work: a `CursorHooksMerge` strategy owning `.cursor/hooks.json` (separate file —
-the existing `ClaudeSettingsMerge` doesn't transfer), plus a per-harness I/O shim
-in the hook scripts (Cursor's stdin JSON shape ≠ Claude's). The scripts themselves
-(`check-scope.py`, memory hooks) stay shared.
+Hook entries are bare `{"command": …}` — Cursor's working `hooks.json` shape has
+**no `type` key**. The per-harness I/O differences are isolated in a small
+`ops/workflow/scripts/harness.py` adapter (write-tool set + allow/deny envelope);
+the hook scripts (`check-scope.py`, memory hooks) stay shared and harness-agnostic.
+The Claude path is unchanged.
 
 ## 3.5 Models — configurable per-role (frontier-only)
 
@@ -204,23 +206,45 @@ automation; Cursor Cloud Agents; Skills (immature on Cursor).
 - Install modes (`src/mar/install.py` `INSTALL_MODES`): `claude` | `cursor` | `both`,
   layered install (base manifest + Cursor overlay). `mar init --target both`.
 - Cursor overlay (`framework/manifest.cursor.yaml`): `.cursor/hooks.json` (framework),
-  `.cursor/cli.json` (scaffolded starter permissions), 26 `.cursor/commands/mar/*.md`
-  (frontmatter-stripped via the new `strip_frontmatter` renderer).
-- `check-scope.py` harness shim (`MAR_HARNESS=cursor`): Cursor input parsing +
-  exit-code-2 block. Claude path byte-for-byte unchanged. Tests in
-  `test_check_scope.py`, `test_install.py`, `test_adapters.py`.
+  `.cursor/cli.json` (scaffolded starter permissions), 26 `.cursor/commands/mar-*.md`
+  (rendered via `cursor_command`: frontmatter stripped + `/mar:` cross-refs rewritten
+  to `/mar-`). Flattened with a `mar-` prefix — Cursor names a command by its filename
+  and has no subdirectory namespace, so a `mar/` subdir is invisible to `cursor-agent`.
+- `check-scope.py` harness shim (`MAR_HARNESS=cursor`): block on out-of-scope writes.
+  Claude path byte-for-byte unchanged. Tests in `test_check_scope.py`,
+  `test_install.py`, `test_adapters.py`.
+
+**Live-Cursor verification (cursor-agent 2026.06) — RESOLVED, three v1 bugs fixed:**
+A hook-probe harness (register every candidate event → log its stdin; run a benign
+`cursor-agent -p` that writes/reads/edits/deletes files) established ground truth and
+fixed what the docs-only v1 got wrong:
+- **Scope enforcement never matched.** `preToolUse` *does* fire and *can* block, but it
+  uses the **same** payload as Claude (`tool_name`/`tool_input.file_path`, PascalCase
+  `Write`/`Delete`/`Edit`) — not the lowercase `edit_file`/`apply_patch` + `tool`/
+  `arguments`/`path` the v1 shim guessed. So every write fell open → **zero
+  enforcement**. Now parses the real shape and blocks via `{"permission":"deny",
+  "agent_message":…}` (exit 0); proven live to actually prevent the write.
+- **Memory injection no-op'd.** `sessionStart` fires and its top-level
+  `{"additional_context": …}` *does* reach the agent (proven), but `session-start.py`
+  emitted Claude's `hookSpecificOutput` wrapper. Now branches on `MAR_HARNESS`.
+- **Memory flush hung off a dead event.** `stop` does **not** fire in the CLI; the
+  flush is now on `sessionEnd` (which fires and carries `transcript_path`). Hook
+  entries also dropped the unverified `type` key to match Cursor's working shape.
+- **Modularity:** the only real per-harness differences (write-tool set, allow/deny
+  envelope) now live in `ops/workflow/scripts/harness.py`; `check-scope.py` is
+  harness-agnostic and the Claude path is unchanged (tests prove it).
 
 **Deferred to a follow-up (noted, not silently dropped):**
-- **Memory-hook output format under Cursor.** `sessionStart`/`stop`/`preCompact` are
-  wired in `.cursor/hooks.json` and run the shared `ops/memory` scripts with
-  `MAR_HARNESS=cursor`, but those scripts still emit Claude's stdout/JSON shape — so
-  memory *injection* won't take effect under Cursor until they emit Cursor's
-  `{"additional_context": …}` envelope. Non-fatal (hooks no-op, don't crash).
-- **Live-Cursor verification of hook I/O field names.** The `check-scope.py` Cursor
-  input keys (`tool`/`arguments`/`path`) and `CURSOR_WRITE_TOOLS` are best-effort from
-  docs; verify against a live `cursor-agent` and adjust. Fails *open* if wrong (never a
-  wrong block).
-- **`$ARGUMENTS` / command-namespace fidelity.** Stripped commands keep Claude's
-  `$ARGUMENTS`; Cursor uses `$1`/`$2`. Commands land at `.cursor/commands/mar/*` —
-  Cursor's exact invocation name for sub-dir commands is unverified.
+- **`preCompact` fire not observed.** Wired and plausibly correct, but a short probe
+  session never compacts, so it's unverified-live. Fails open if it never fires.
+- **MCP parity.** Neither harness ships an MCP config today, so there's nothing to
+  mirror; `.cursor/mcp.json` is a no-op gap, not a regression.
+- ~~**`$ARGUMENTS` / command-namespace fidelity.**~~ **RESOLVED (v0.18.x).** Two
+  corrections to the v1 assumptions: (1) Cursor 1.6+ supports `$ARGUMENTS` natively —
+  no `$1`/`$2` rewrite needed. (2) Cursor names a command by **filename** and has **no
+  subdirectory namespace**, so the original `.cursor/commands/mar/*.md` layout was
+  invisible to `cursor-agent` (the actual bug behind "Cursor can't see the mar
+  commands"). Fixed: commands install **flat** as `.cursor/commands/mar-<name>.md`
+  (invoked `/mar-<name>`), and the `cursor_command` renderer rewrites in-body
+  `/mar:<name>` cross-references to `/mar-<name>`.
 - `best-of-breed` model profile (`.cursor/agents/` emission) — v2.

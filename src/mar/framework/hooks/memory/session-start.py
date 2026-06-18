@@ -174,12 +174,21 @@ def build_context() -> str:
 def main():
     context = build_context()
 
-    output = {
-        "hookSpecificOutput": {
-            "hookEventName": "SessionStart",
-            "additionalContext": context,
+    # The two harnesses inject session-start context with different output
+    # envelopes (the rest of this hook is identical). Cursor's `.cursor/hooks.json`
+    # exports MAR_HARNESS=cursor; Claude Code leaves it unset (the default,
+    # unchanged path). Both inject the same `context` string — only the wrapper
+    # differs. Verified live against cursor-agent 2026.06: a `sessionStart` hook
+    # emitting top-level `additional_context` reaches the agent.
+    if os.environ.get("MAR_HARNESS", "").strip().lower() == "cursor":
+        output = {"additional_context": context}
+    else:
+        output = {
+            "hookSpecificOutput": {
+                "hookEventName": "SessionStart",
+                "additionalContext": context,
+            }
         }
-    }
 
     print(json.dumps(output))
 
