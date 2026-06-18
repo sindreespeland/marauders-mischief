@@ -39,7 +39,9 @@ class InstallReport:
     scaffolded_created: int = 0
     scaffolded_skipped: int = 0
     merged_files: int = 0
+    pruned: int = 0
     skipped_paths: list[str] = field(default_factory=list)
+    pruned_paths: list[str] = field(default_factory=list)
 
 
 def init_repo(
@@ -81,6 +83,7 @@ def init_repo(
 
     report = InstallReport()
     lockfile_entries: dict[str, dict[str, Any]] = {}
+    all_targets: set[str] = set()
     last_manifest: Manifest | None = None
 
     for manifest_file, layer_adapter_name in INSTALL_MODES[adapter_name]:
@@ -90,9 +93,14 @@ def init_repo(
         _install_manifest(
             manifest, adapter, root, target_dir, force, context, report, lockfile_entries
         )
+        all_targets.update(entry.target for entry in manifest.files)
         last_manifest = manifest
 
     assert last_manifest is not None  # every mode has at least one layer
+    # Re-init = update: drop framework files a prior version shipped but the
+    # current manifest no longer does (renamed/removed). Must run before the new
+    # lockfile is written so it can read the old one.
+    _prune_orphans(target_dir, all_targets, report)
     _write_lockfile(target_dir, last_manifest, adapter_name, lockfile_entries)
     _write_version_pointer(target_dir)
 
@@ -247,3 +255,49 @@ def _write_version_pointer(target_dir: Path) -> None:
     version_path = target_dir / VERSION_FILE_REL
     version_path.parent.mkdir(parents=True, exist_ok=True)
     version_path.write_text(__version__ + "\n")
+
+
+def _prune_orphans(target_dir: Path, current_targets: set[str], report: InstallReport) -> None:
+    """Delete framework files a prior install wrote that the current manifest no
+    longer ships, so re-running `mar init` is a *clean* update (no stale files
+    lingering after a rename/removal — e.g. the Cursor command-layout change).
+
+    Safety boundaries:
+      - Only the existing `.mm/lockfile.json` is consulted; a fresh install (no
+        lockfile) prunes nothing.
+      - Only **framework**-class entries are pruned (they carry `sha256` and no
+        `merge`). Scaffolded files are never lockfile-tracked, and merged files
+        (`.gitignore`, `settings.json`) are user-owned shared surfaces — never
+        deleted, even if dropped from the manifest.
+      - A target still shipped by *any* layer of the current install is kept.
+    """
+    lockfile_path = target_dir / LOCKFILE_REL
+    if not lockfile_path.exists():
+        return
+    try:
+        old_files = json.loads(lockfile_path.read_text()).get("files", {})
+    except (OSError, json.JSONDecodeError, ValueError):
+        return  # unreadable lockfile → prune nothing rather than risk a bad delete
+
+    for target, meta in old_files.items():
+        if target in current_targets:
+            continue
+        if not isinstance(meta, dict) or "sha256" not in meta or "merge" in meta:
+            continue  # not a framework entry — leave scaffolded/merged alone
+        path = target_dir / target
+        if path.is_file():
+            path.unlink()
+            report.pruned += 1
+            report.pruned_paths.append(target)
+            _prune_empty_dirs(path.parent, target_dir)
+
+
+def _prune_empty_dirs(start: Path, stop: Path) -> None:
+    """Remove now-empty directories upward from `start`, never past `stop`."""
+    current = start
+    try:
+        while current != stop and current.is_dir() and not any(current.iterdir()):
+            current.rmdir()
+            current = current.parent
+    except OSError:
+        pass

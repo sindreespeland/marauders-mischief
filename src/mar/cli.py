@@ -93,6 +93,18 @@ def init(
         f"{report.scaffolded_skipped} skipped (already present)"
     )
     console.print(f"  merged:          {report.merged_files}")
+    if report.pruned:
+        console.print(
+            f"  pruned:          {report.pruned} stale framework file(s) from a prior version"
+        )
+
+    if report.pruned_paths:
+        console.print()
+        console.print("[dim]Pruned stale framework files (removed in this version):[/dim]")
+        for path in report.pruned_paths[:5]:
+            console.print(f"  [dim]{path}[/dim]")
+        if len(report.pruned_paths) > 5:
+            console.print(f"  [dim]... and {len(report.pruned_paths) - 5} more[/dim]")
 
     if report.scaffolded_skipped:
         console.print()
