@@ -270,6 +270,57 @@ def test_cursor_cli_json_has_no_version_key(tmp_path: Path) -> None:
     assert hooks.get("version") == 1
 
 
+def test_reinit_prunes_framework_orphans(tmp_path: Path) -> None:
+    # Simulate: a prior version shipped a framework file the current manifest no
+    # longer does. Re-init must delete it (clean update), and tidy the empty dir.
+    init_repo(tmp_path, adapter_name="claude")
+    orphan_rel = ".claude/commands/mar/_old_removed_cmd.md"
+    orphan = tmp_path / orphan_rel
+    orphan.write_text("stale framework file from v0")
+    stray_dir = tmp_path / ".claude/commands/legacy"
+    stray_dir.mkdir(parents=True)
+    stray_rel = ".claude/commands/legacy/gone.md"
+    (tmp_path / stray_rel).write_text("stale")
+
+    lf = tmp_path / LOCKFILE_REL
+    data = json.loads(lf.read_text())
+    data["files"][orphan_rel] = {"source": "commands/_old.md", "sha256": "deadbeef"}
+    data["files"][stray_rel] = {"source": "commands/gone.md", "sha256": "cafe"}
+    lf.write_text(json.dumps(data))
+
+    report = init_repo(tmp_path, adapter_name="claude")
+
+    assert not orphan.exists(), "orphan framework file should be pruned on re-init"
+    assert not (tmp_path / stray_rel).exists()
+    assert not stray_dir.exists(), "emptied directory should be tidied"
+    assert report.pruned >= 2
+    assert orphan_rel in report.pruned_paths
+
+
+def test_reinit_never_prunes_scaffolded_or_merged(tmp_path: Path) -> None:
+    init_repo(tmp_path, adapter_name="claude")
+    # Scaffolded, user-owned — must survive re-init and keep user edits.
+    claude_md = tmp_path / "CLAUDE.md"
+    claude_md.write_text("MY HAND-EDITED CONSTITUTION")
+
+    # A merged entry that's somehow no longer in the manifest must NOT be deleted
+    # (user-owned shared file). Forge one in the lockfile + on disk.
+    lf = tmp_path / LOCKFILE_REL
+    data = json.loads(lf.read_text())
+    data["files"][".gitignore.legacy"] = {
+        "source": "x",
+        "merge": "gitignore",
+        "owned_sha256": "abc",
+    }
+    lf.write_text(json.dumps(data))
+    (tmp_path / ".gitignore.legacy").write_text("user shared file")
+
+    init_repo(tmp_path, adapter_name="claude")
+
+    assert claude_md.read_text() == "MY HAND-EDITED CONSTITUTION"
+    assert (tmp_path / ".gitignore.legacy").exists(), "merged/user files are never pruned"
+
+
 def test_init_target_cursor_lays_down_shared_base(tmp_path: Path) -> None:
     # Cursor reads .claude/agents/ + CLAUDE.md, so a cursor install still needs them.
     init_repo(tmp_path, adapter_name="cursor", project_name="c")
