@@ -30,10 +30,16 @@ class Renderer(StrEnum):
 
     COPY = "copy"
     JINJA = "jinja"
-    #: Strip a leading YAML frontmatter block, emitting only the body. Used for
-    #: Cursor slash commands (`.cursor/commands/*.md`), which are plain markdown
-    #: with no frontmatter, derived from the shared Claude command sources.
+    #: Strip a leading YAML frontmatter block, emitting only the body. A plain
+    #: primitive — see CURSOR_COMMAND for the full Cursor-command transform.
     STRIP_FRONTMATTER = "strip_frontmatter"
+    #: Derive a Cursor slash command from a shared Claude command source: strip
+    #: the leading frontmatter block, then rewrite Claude's `/mar:<name>`
+    #: cross-references to Cursor's flat `/mar-<name>` form. Cursor names a
+    #: command by its filename and has no subdirectory namespace, so mar's
+    #: commands install flat as `.cursor/commands/mar-<name>.md` (invoked
+    #: `/mar-<name>`) rather than under a `mar/` subdir the CLI can't address.
+    CURSOR_COMMAND = "cursor_command"
 
 
 @dataclass(frozen=True)

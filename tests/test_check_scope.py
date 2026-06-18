@@ -110,8 +110,13 @@ def test_resolves_via_current_session_pointer(tmp_path: Path) -> None:
 
 
 def _run_cursor(repo: Path, tool: str, path: str) -> subprocess.CompletedProcess[str]:
-    """Invoke the hook with a Cursor-shaped payload + MAR_HARNESS=cursor."""
-    payload = {"tool": tool, "arguments": {"path": str(repo / path)}}
+    """Invoke the hook with a Cursor-shaped payload + MAR_HARNESS=cursor.
+
+    Cursor's `preToolUse` uses the SAME stdin shape as Claude (`tool_name` /
+    `tool_input.file_path`) with PascalCase tool names — verified live against
+    cursor-agent 2026.06 (file writes are `Write`, deletes `Delete`).
+    """
+    payload = {"tool_name": tool, "tool_input": {"file_path": str(repo / path)}}
     return subprocess.run(
         [sys.executable, str(repo / HOOK_REL)],
         input=json.dumps(payload),
@@ -121,19 +126,31 @@ def _run_cursor(repo: Path, tool: str, path: str) -> subprocess.CompletedProcess
     )
 
 
-def test_cursor_harness_blocks_spine_via_exit_code(tmp_path: Path) -> None:
+def test_cursor_harness_blocks_spine_via_permission_deny(tmp_path: Path) -> None:
     repo = _setup_repo(tmp_path)
-    proc = _run_cursor(repo, "edit_file", "sessions/programs/active/maraudr/charter.md")
-    assert proc.returncode == 2  # Cursor blocks on exit 2
-    assert "read-only" in proc.stderr
+    proc = _run_cursor(repo, "Write", "sessions/programs/active/maraudr/charter.md")
+    # Cursor blocks via a `{"permission": "deny"}` JSON payload on exit 0 (proven
+    # live to actually prevent the write); the reason rides in `agent_message`.
+    assert proc.returncode == 0
+    out = json.loads(proc.stdout)
+    assert out["permission"] == "deny"
+    assert "read-only" in out["agent_message"]
+
+
+def test_cursor_harness_blocks_delete_of_spine(tmp_path: Path) -> None:
+    repo = _setup_repo(tmp_path)
+    # `Delete` is a Cursor write/mutation tool — out-of-scope deletes are blocked.
+    proc = _run_cursor(repo, "Delete", "sessions/programs/active/maraudr/charter.md")
+    assert json.loads(proc.stdout)["permission"] == "deny"
 
 
 def test_cursor_harness_falls_open_for_non_write_tool(tmp_path: Path) -> None:
     repo = _setup_repo(tmp_path)
-    # A read-style tool isn't in CURSOR_WRITE_TOOLS → no enforcement, exit 0.
-    proc = _run_cursor(repo, "read_file", "sessions/programs/active/maraudr/charter.md")
+    # A read-style tool isn't a write tool → no enforcement. Cursor's "allow /
+    # abstain" is an empty `{}` (defers to Cursor's own permission flow), exit 0.
+    proc = _run_cursor(repo, "Read", "sessions/programs/active/maraudr/charter.md")
     assert proc.returncode == 0
-    assert proc.stdout.strip() == ""
+    assert proc.stdout.strip() == "{}"
 
 
 def test_spine_write_fails_open_when_no_session(tmp_path: Path) -> None:

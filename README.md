@@ -170,7 +170,10 @@ re-init per worktree). With `--target both`, choose the harness when you open th
 lane — `claude` or `cursor-agent`. See `docs/cursor-adapter-design.md` for the
 Cursor adapter (incl. the per-agent model map and `--models` profiles).
 
-Then open Claude Code (or Cursor CLI) and run a session:
+Then open Claude Code (or Cursor CLI) and run a session. Commands below use
+Claude Code's `/mar:` namespace; **under Cursor the same commands are flat
+`/mar-`** (e.g. `/mar-session-start`, `/mar-program-yolo`) — Cursor names
+commands by filename and has no `:`-namespace.
 
 ```
 /mar:session-start "fix the auth token refresh bug"
@@ -232,7 +235,7 @@ your-project/
 ├── .cursor/                    Only with --target both / cursor:
 │   ├── hooks.json              Cursor hooks (mar-owned). Reads the same ops/ scripts.
 │   ├── cli.json                Starter CLI permissions (scaffolded — yours after).
-│   └── commands/mar/           The same commands, plain-markdown for Cursor.
+│   └── commands/mar-*.md        The same commands, plain-markdown for Cursor (/mar-*).
 ├── ops/workflow/               Spec, scripts, templates
 └── .mm/lockfile.json           SHA256 of every framework file. `mar update` reads this.
 ```

@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 import json
+import os
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -163,10 +166,12 @@ def test_init_target_both_writes_claude_and_cursor_payloads(tmp_path: Path) -> N
     assert (tmp_path / "CLAUDE.md").is_file()
     assert (tmp_path / "ops/workflow/scripts/check-scope.py").is_file()
 
-    # Cursor overlay
+    # Cursor overlay — commands install flat with a `mar-` prefix (Cursor
+    # names commands by filename and has no subdirectory namespace).
     assert (tmp_path / ".cursor/hooks.json").is_file()
     assert (tmp_path / ".cursor/cli.json").is_file()
-    assert (tmp_path / ".cursor/commands/mar/session-start.md").is_file()
+    assert (tmp_path / ".cursor/commands/mar-session-start.md").is_file()
+    assert not (tmp_path / ".cursor/commands/mar").exists()
 
     lockfile = json.loads((tmp_path / LOCKFILE_REL).read_text())
     assert lockfile["adapter"] == "both"
@@ -177,13 +182,26 @@ def test_cursor_commands_have_frontmatter_stripped(tmp_path: Path) -> None:
     init_repo(tmp_path, adapter_name="both", project_name="dual")
 
     claude_cmd = (tmp_path / ".claude/commands/mar/session-start.md").read_text()
-    cursor_cmd = (tmp_path / ".cursor/commands/mar/session-start.md").read_text()
+    cursor_cmd = (tmp_path / ".cursor/commands/mar-session-start.md").read_text()
 
     # Claude keeps frontmatter; Cursor's copy drops it but keeps the body.
     assert claude_cmd.startswith("---")
     assert not cursor_cmd.startswith("---")
     assert "description:" not in cursor_cmd.splitlines()[0]
     assert "You are starting a new development session" in cursor_cmd
+
+
+def test_cursor_commands_rewrite_mar_namespace_crossrefs(tmp_path: Path) -> None:
+    init_repo(tmp_path, adapter_name="both", project_name="dual")
+
+    # The Claude source references siblings as `/mar:program-start`; Cursor's
+    # flat layout means the rendered command must point at `/mar-program-start`.
+    claude_cmd = (tmp_path / ".claude/commands/mar/program-yolo.md").read_text()
+    cursor_cmd = (tmp_path / ".cursor/commands/mar-program-yolo.md").read_text()
+
+    assert "/mar:program-start" in claude_cmd
+    assert "/mar:" not in cursor_cmd
+    assert "/mar-program-start" in cursor_cmd
 
 
 def test_cursor_hooks_reference_shared_ops_scripts(tmp_path: Path) -> None:
@@ -195,6 +213,48 @@ def test_cursor_hooks_reference_shared_ops_scripts(tmp_path: Path) -> None:
     cmd = hooks["hooks"]["preToolUse"][0]["command"]
     assert "MAR_HARNESS=cursor" in cmd
     assert "ops/workflow/scripts/check-scope.py" in cmd
+
+
+def test_cursor_hooks_use_real_cursor_events(tmp_path: Path) -> None:
+    # Verified live against cursor-agent 2026.06: `sessionEnd` fires in the CLI
+    # and carries transcript_path (memory flush); `stop` does NOT fire in -p mode.
+    # Hook entries are bare {command} — Cursor's working shape has no `type` key.
+    init_repo(tmp_path, adapter_name="both", project_name="dual")
+    hooks = json.loads((tmp_path / ".cursor/hooks.json").read_text())["hooks"]
+    assert "sessionEnd" in hooks, "memory flush must hang off sessionEnd, not stop"
+    assert "stop" not in hooks, "stop does not fire in the cursor CLI"
+    assert "session-end.py" in hooks["sessionEnd"][0]["command"]
+    for entries in hooks.values():
+        for entry in entries:
+            assert "type" not in entry, "cursor hook entries are bare {command}"
+
+
+def test_cursor_session_start_emits_cursor_envelope(tmp_path: Path) -> None:
+    # The memory-inject hook must emit Cursor's top-level `additional_context`
+    # (verified live to reach the agent) under MAR_HARNESS=cursor, and Claude's
+    # `hookSpecificOutput.additionalContext` otherwise. Same context payload.
+    init_repo(tmp_path, adapter_name="both", project_name="dual")
+    hook = tmp_path / "ops/memory/hooks/session-start.py"
+
+    def run(harness_env: dict[str, str]) -> dict:
+        proc = subprocess.run(
+            [sys.executable, str(hook)],
+            cwd=tmp_path,
+            capture_output=True,
+            text=True,
+            env={"PATH": os.environ.get("PATH", ""), **harness_env},
+        )
+        assert proc.returncode == 0, proc.stderr
+        return json.loads(proc.stdout)
+
+    cursor_out = run({"MAR_HARNESS": "cursor"})
+    assert "additional_context" in cursor_out
+    assert "hookSpecificOutput" not in cursor_out
+
+    claude_out = run({})
+    assert claude_out["hookSpecificOutput"]["hookEventName"] == "SessionStart"
+    # Both harnesses inject the same context string — only the envelope differs.
+    assert cursor_out["additional_context"] == claude_out["hookSpecificOutput"]["additionalContext"]
 
 
 def test_cursor_cli_json_has_no_version_key(tmp_path: Path) -> None:

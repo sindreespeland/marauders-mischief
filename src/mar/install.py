@@ -157,6 +157,10 @@ def _install_file(
         target.write_text(
             _strip_frontmatter(source.read_text(encoding="utf-8")), encoding="utf-8"
         )
+    elif entry.renderer is Renderer.CURSOR_COMMAND:
+        target.write_text(
+            _render_cursor_command(source.read_text(encoding="utf-8")), encoding="utf-8"
+        )
     else:
         shutil.copy2(source, target)
 
@@ -175,6 +179,18 @@ def _strip_frontmatter(text: str) -> str:
             body = "".join(lines[i + 1 :])
             return body.lstrip("\n")
     return text  # unterminated frontmatter — leave as-is
+
+
+def _render_cursor_command(text: str) -> str:
+    """Derive a Cursor slash command from a shared Claude command source.
+
+    Strips the leading frontmatter block (Cursor commands are plain markdown),
+    then rewrites Claude's `/mar:<name>` cross-references to Cursor's flat
+    `/mar-<name>` form — matching where `manifest.cursor.yaml` installs them
+    (`.cursor/commands/mar-<name>.md`). Cursor names a command by its filename
+    and has no `:`-namespace, so the in-body references must track the prefix.
+    """
+    return _strip_frontmatter(text).replace("/mar:", "/mar-")
 
 
 def _install_merged_file(
