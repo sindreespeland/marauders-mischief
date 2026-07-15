@@ -68,8 +68,10 @@ documents the orchestrator launch model. `effort` has no Cursor analog — dropp
 **Hard rule: no budget tiers.** Every role stays at the frontier ceiling. The only
 question per task is *which* top model, never whether to drop to Haiku/Sonnet/Flash
 (this also rules out GPT-5.6 Terra/Luna — Sol is the only 5.6 variant in scope).
-The allowed set is `{claude-fable-5, claude-opus-4-8, gpt-5.6-sol,
-gemini-3.1-pro-preview, composer-2.5}`.
+The allowed set is `{claude-fable-5, claude-opus-4-8, gpt-5.6-sol}` — three models
+total. Composer 2.5 is rejected outright (not good enough, even for mechanical
+runners), and Gemini's huge-read edge evaporated once Opus 4.8/Fable 5 went 1M
+context themselves.
 
 **Two profiles:**
 - **`anthropic`** (default) — Opus 4.8 baseline with the Fable 5 apex tier
@@ -81,14 +83,17 @@ gemini-3.1-pro-preview, composer-2.5}`.
   applies regardless of harness.
 - **`best-of-breed`** — **Cursor-only** (needs multi-provider). Swaps the Anthropic
   pick for an *equal-tier* frontier peer only where the task genuinely favors it:
-  Gemini for huge reads, GPT-5.6 Sol for cross-vendor verification, Composer for
-  fast build.
+  GPT-5.6 Sol for build + cross-vendor verification; everything else mirrors the
+  Claude Code lane (Fable apex planning, Opus 4.8 baseline).
 
 **Research basis (July 2026, directional — see caveats):**
-- **Composer 2.5** (Cursor-exclusive, ~250 tok/s, 1M ctx): near-frontier on *build/edit*
-  (SWE-bench 79.8% vs Opus 80.5%), **weak on deep planning & truth-critical review**.
-  A build/tool-loop model — never a planner or verifier. Cursor-only (can't back a
-  Claude-Code install); auto-falls-back under plan limits (reproducibility caveat).
+- **Composer 2.5 — evaluated and rejected** (maintainer call, July 2026): the
+  benchmark story (SWE-bench 79.8% vs Opus 80.5%, ~250 tok/s) didn't survive
+  contact — the model isn't good enough in practice, even for mechanical test
+  runners. Speed never outranks frontier quality under the no-budget-tiers rule.
+- **Gemini — dropped**: its slot was the 1M-context big-read niche, which stopped
+  being a differentiator when Opus 4.8 and Fable 5 shipped 1M context at standard
+  pricing. Fewer vendors = tighter ops surface.
 - **Cross-vendor verification is the strongest doctrine fit:** GPT-5.6 Sol reviewing
   Claude-authored code/plans breaks shared blind spots — mar's "verifier ≠ worker,"
   one rung up to "≠ worker's vendor." Sol (public 2026-07-09, live in Cursor) replaces
@@ -107,8 +112,8 @@ leverage, top-pinned):
 
 | Agent | archetype | `anthropic` | `best-of-breed` | Why |
 |---|---|---|---|---|
-| domain-research | research | opus-4.8 | gemini-3.1-pro | Reads whole codebase — Gemini 1M for big reads |
-| research | research | opus-4.8 | gemini-3.1-pro | Heavy library/API/doc intake, context-bound |
+| domain-research | research | opus-4.8 | opus-4.8 | Reads whole codebase — Opus's 1M ctx covers it |
+| research | research | opus-4.8 | opus-4.8 | Heavy library/API/doc intake — 1M ctx native |
 | prior-art-research † | research | opus-4.8 | opus-4.8 | OSS/paper synthesis = reasoning; birth-critical |
 | product-research † | research | opus-4.8 | opus-4.8 | JTBD/user framing; shapes the charter |
 | ux-research | research | opus-4.8 | opus-4.8 | Interaction-shape reasoning, small input |
@@ -117,12 +122,12 @@ leverage, top-pinned):
 | meta-plan-author | planning | **fable-5** (xhigh) | fable-5 | Drafts the contract — consensus planner |
 | phase-plan-author | planning | **fable-5** (xhigh) | fable-5 | Phase contract + build steps |
 | visionary-research † | planning | opus-4.8 *(fable-5 at birth)* | opus-4.8 *(fable-5 at birth)* | Generative "think big" — birth dispatch overrides to Fable (program-start.md); frontmatter default governs Stage 2a reuse |
-| execute-step | build | **fable-5** (xhigh) | gpt-5.6-sol *(composer-2.5 as speed fallback)* | Greenfield code quality on the apex model; Sol's headline strength is long-running agentic coding at half Fable's cost |
-| test-runner-unit | test | opus-4.8 | composer-2.5 | Mechanical run-and-parse — fast tool-loop fit |
-| test-runner-eval | test | opus-4.8 | composer-2.5 | Runs eval set, parses pass-rate |
-| test-runner-agent-flow | test | opus-4.8 | composer-2.5 | Walks scripted dialogs, checks tool calls |
-| test-runner-browser | test | opus-4.8 | composer-2.5 | Drives playwright, reads results |
-| test-runner-perf | test | opus-4.8 | composer-2.5 | Parses latency vs thresholds |
+| execute-step | build | **fable-5** (xhigh) | gpt-5.6-sol | Greenfield code quality on the apex model; Sol's headline strength is long-running agentic coding at half Fable's cost |
+| test-runner-unit | test | opus-4.8 | opus-4.8 (low) | Mechanical run-and-parse — frontier-only means frontier here too |
+| test-runner-eval | test | opus-4.8 | opus-4.8 (medium) | Runs eval set, parses pass-rate |
+| test-runner-agent-flow | test | opus-4.8 | opus-4.8 (medium) | Walks scripted dialogs, checks tool calls |
+| test-runner-browser | test | opus-4.8 | opus-4.8 (low) | Drives playwright, reads results |
+| test-runner-perf | test | opus-4.8 | opus-4.8 (low) | Parses latency vs thresholds |
 | test-strategist | test | opus-4.8 | opus-4.8 | *Decides which test kinds apply* — a planning act |
 | tester | test | opus-4.8 | gpt-5.6-sol | "Does the feature truly work" = verifier → cross-vendor |
 | review-agent | review | opus-4.8 | gpt-5.6-sol | Stage-5 code review — headline cross-vendor pattern; Opus (not Fable) under `anthropic` = model diversity vs the Fable worker |
@@ -136,15 +141,15 @@ leverage, top-pinned):
 | simplify-author | simplify | opus-4.8 | opus-4.8 | Cautious minimal-diff cleanup — constraint retention |
 | integrate-agent † | integration | opus-4.8 | opus-4.8 | Commit story + **spine writeback** — program-tier-critical |
 | meta-research-orchestrator | integration | opus-4.8 | opus-4.8 | Fuses many research outputs — synthesis |
-| retrospect-agent | integration | opus-4.8 | gemini-3.1-pro | Audits the *entire* session tree — big-context read |
+| retrospect-agent | integration | opus-4.8 | opus-4.8 | Audits the *entire* session tree — 1M ctx native |
 
 **Orchestrators** (commands, not subagents — launch model, documented since Cursor
 can't pin model per-command): session (`/mar:ship`, `/mar:plan`) →
 `cursor-agent --model claude-opus-4-8` (or `gpt-5.6-sol`) — they're dispatchers,
 the cognition lives in the subagents. Program birth (`/mar:program-start`) →
 `cursor-agent --model claude-fable-5` — the single highest-leverage moment in the
-system runs on the apex model. **Never Composer** — orchestration + birth-sparring
-is long-horizon reasoning → frontier, always.
+system runs on the apex model. Orchestration + birth-sparring is long-horizon
+reasoning → frontier, always.
 
 *Implementation (SHIPPED, v0.21): the profile is a **per-agent** map —
 `framework/models/best-of-breed.yaml`, keyed by agent `name:` — because `tester` and
@@ -218,9 +223,9 @@ per-tree bits are gitignored runtime (memory `.venv`, `knowledge/`, the
 4. **`AskUserQuestion` fallback** → plain prompted text under Cursor (v2).
 5. **Cloud Agents** → local `cursor-agent` CLI only for v1; Cloud Agents (which drop
    `stop`/`sessionStart`) out of scope — mar's memory pipeline would degrade there.
-6. **Composer reproducibility** → accept the silent auto-fallback. Composer is pinned
-   only on build-lane agents; a fallback to a frontier model is an upgrade, not a
-   regression. No detection machinery.
+6. ~~**Composer reproducibility** → accept the silent auto-fallback.~~ **Superseded
+   (v0.21):** Composer was cut from the profile entirely (model quality), so the
+   auto-fallback question is moot.
 7. **Models** → configurable `--models {anthropic, best-of-breed}`, frontier-only,
    per-agent map in §3.5; orchestrator → documented frontier launch model.
 
@@ -280,8 +285,8 @@ fixed what the docs-only v1 got wrong:
   `/mar:<name>` cross-references to `/mar-<name>`.
 - ~~`best-of-breed` model profile (`.cursor/agents/` emission) — v2.~~ **SHIPPED
   (v0.21):** `mar init --models best-of-breed` (Cursor targets only) emits all 30
-  agents natively with the §3.5 map (Fable 5 planning, GPT-5.6 Sol
-  verification + build, Gemini big reads, Composer runners). Unverified-live:
-  the Cursor model slugs (`claude-fable-5`, `gpt-5.6-sol`,
-  `gemini-3.1-pro-preview`, bracket `[effort=…]` params) against a real
-  `cursor-agent` run — verify on the next Cursor dogfood session.
+  agents natively with the §3.5 map (Fable 5 apex planning, GPT-5.6 Sol
+  build + verification, Opus 4.8 for everything else — three models total).
+  Unverified-live: the Cursor model slugs (`claude-fable-5`, `gpt-5.6-sol`,
+  bracket `[effort=…]` params) against a real `cursor-agent` run — verify on
+  the next Cursor dogfood session.

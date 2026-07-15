@@ -65,8 +65,8 @@ def init(
         help=(
             f"Model profile. One of {list(MODEL_PROFILES)}. 'best-of-breed' is "
             "Cursor-only: emits native .cursor/agents/ with per-agent frontier "
-            "models (Fable 5 planning, GPT-5.6 Sol verification/build, Gemini "
-            "big reads, Composer test runners)."
+            "models (Fable 5 apex planning, GPT-5.6 Sol build + verification, "
+            "Opus 4.8 everything else)."
         ),
     ),
 ) -> None:

@@ -375,10 +375,21 @@ def test_best_of_breed_frontmatter_rewrite(tmp_path: Path) -> None:
     strategist = frontmatter("meta-plan-strategist-agent.md")
     assert strategist["model"] == "claude-fable-5[effort=xhigh]"
 
-    # Build lane on Sol; runners on Composer; big reads on Gemini.
+    # Build lane on Sol; everything non-apex, non-verification mirrors the
+    # Claude Code lane on Opus 4.8 with its effort tuning carried through
+    # (Composer and Gemini were rejected — three models total in the profile).
     assert frontmatter("execute-step-agent.md")["model"] == "gpt-5.6-sol"
-    assert frontmatter("test-runner-unit.md")["model"] == "composer-2.5"
-    assert frontmatter("domain-research-agent.md")["model"] == "gemini-3.1-pro-preview"
+    assert frontmatter("test-runner-unit.md")["model"] == "claude-opus-4-8[effort=low]"
+    assert frontmatter("domain-research-agent.md")["model"] == "claude-opus-4-8[effort=medium]"
+
+    # The whole profile draws from exactly three models.
+    import re
+
+    from mar import framework_root
+
+    profile = yaml.safe_load((framework_root() / "models/best-of-breed.yaml").read_text())
+    bases = {re.sub(r"\[.*\]$", "", m) for m in profile["agents"].values()}
+    assert bases == {"claude-fable-5", "claude-opus-4-8", "gpt-5.6-sol"}
 
 
 def test_anthropic_profile_emits_no_cursor_agents(tmp_path: Path) -> None:

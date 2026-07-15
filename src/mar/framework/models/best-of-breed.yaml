@@ -6,11 +6,13 @@
 # so the Claude Code lane keeps its Anthropic frontmatter untouched.
 #
 # Doctrine (docs/cursor-adapter-design.md §3.5): frontier-only, no budget
-# tiers. Planning stays on the Anthropic apex (Fable 5); verification goes
-# cross-vendor (GPT-5.6 Sol — "verifier ≠ worker's vendor"); huge reads go to
-# Gemini's 1M context; mechanical test runners ride Composer's fast tool-loop.
-# GPT-5.5 is the documented fallback if Sol underperforms in the Cursor
-# harness (CursorBench mixed signal — see §3.5 caveats).
+# tiers. Three models total: planning stays on the Anthropic apex (Fable 5);
+# build + verification go cross-vendor (GPT-5.6 Sol — "verifier ≠ worker's
+# vendor"); everything else mirrors the Claude Code lane on Opus 4.8.
+# Rejected: Composer 2.5 (not good enough, even for mechanical runners) and
+# Gemini (its 1M-context edge evaporated once Opus/Fable went 1M). GPT-5.5 is
+# the documented fallback if Sol underperforms in the Cursor harness
+# (CursorBench mixed signal — see §3.5 caveats).
 #
 # Keys are agent `name:` frontmatter values (== filename sans .md). Every
 # agent under framework/agents/ MUST have an entry — the renderer raises on a
@@ -39,12 +41,11 @@ agents:
   tester-agent: gpt-5.6-sol
   refine-agent: gpt-5.6-sol
 
-  # Huge reads — Gemini 1M context
-  domain-research-agent: gemini-3.1-pro-preview
-  research-agent: gemini-3.1-pro-preview
-  retrospect-agent: gemini-3.1-pro-preview
-
-  # Reasoning research + synthesis + mechanical gates — Opus 4.8
+  # Everything else mirrors the Claude Code lane — Opus 4.8 (1M context
+  # covers the big-read agents; effort tuning carried via bracket notation)
+  domain-research-agent: claude-opus-4-8
+  research-agent: claude-opus-4-8
+  retrospect-agent: claude-opus-4-8
   prior-art-research-agent: claude-opus-4-8
   product-research-agent: claude-opus-4-8
   ux-research-agent: claude-opus-4-8
@@ -56,9 +57,10 @@ agents:
   verify-agent: claude-opus-4-8
   integrate-agent: claude-opus-4-8
 
-  # Mechanical test runners — Composer's fast tool-loop
-  test-runner-unit: composer-2.5
-  test-runner-eval: composer-2.5
-  test-runner-agent-flow: composer-2.5
-  test-runner-browser: composer-2.5
-  test-runner-perf: composer-2.5
+  # Mechanical test runners — Opus 4.8 at low/medium effort (Composer
+  # rejected: model quality; frontier-only means frontier everywhere)
+  test-runner-unit: claude-opus-4-8
+  test-runner-eval: claude-opus-4-8
+  test-runner-agent-flow: claude-opus-4-8
+  test-runner-browser: claude-opus-4-8
+  test-runner-perf: claude-opus-4-8
