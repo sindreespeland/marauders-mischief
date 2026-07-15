@@ -36,3 +36,9 @@ def test_status_placeholder_exits_nonzero() -> None:
 def test_doctor_placeholder_exits_nonzero() -> None:
     result = runner.invoke(app, ["doctor"])
     assert result.exit_code == 1
+
+
+def test_init_unknown_models_profile_exits_nonzero() -> None:
+    result = runner.invoke(app, ["init", "--target", "both", "--models", "budget"])
+    assert result.exit_code == 2
+    assert "Unknown models profile" in result.output

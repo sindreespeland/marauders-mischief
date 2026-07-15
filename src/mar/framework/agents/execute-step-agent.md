@@ -13,7 +13,7 @@ tools:
   - Bash
   - Grep
   - Glob
-model: claude-opus-4-8
+model: claude-fable-5
 effort: xhigh
 ---
 

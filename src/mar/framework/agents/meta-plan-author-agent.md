@@ -11,7 +11,7 @@ tools:
   - Grep
   - Glob
   - Write
-model: claude-opus-4-8
+model: claude-fable-5
 effort: xhigh
 ---
 

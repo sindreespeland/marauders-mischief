@@ -8,7 +8,7 @@ import typer
 from rich.console import Console
 
 from mar import __version__
-from mar.install import INSTALL_MODES, init_repo
+from mar.install import INSTALL_MODES, MODEL_PROFILES, init_repo
 
 app = typer.Typer(
     name="mar",
@@ -59,6 +59,16 @@ def init(
         "--project-name",
         help="Project name used in template substitution. Defaults to the current directory name.",
     ),
+    models: str = typer.Option(
+        "anthropic",
+        "--models",
+        help=(
+            f"Model profile. One of {list(MODEL_PROFILES)}. 'best-of-breed' is "
+            "Cursor-only: emits native .cursor/agents/ with per-agent frontier "
+            "models (Fable 5 apex planning, GPT-5.6 Sol build + verification, "
+            "Opus 4.8 everything else)."
+        ),
+    ),
 ) -> None:
     """Scaffold the harness into the current directory."""
     cwd = Path.cwd()
@@ -69,9 +79,15 @@ def init(
         )
         raise typer.Exit(code=2)
 
+    if models not in MODEL_PROFILES:
+        console.print(
+            f"[red]Unknown models profile:[/red] {models!r}. Supported: {list(MODEL_PROFILES)}"
+        )
+        raise typer.Exit(code=2)
+
     console.print(
         f"[bold]Marauder's Mischief[/bold] v{__version__} → installing into [cyan]{cwd}[/cyan] "
-        f"(target: [yellow]{target}[/yellow])"
+        f"(target: [yellow]{target}[/yellow], models: [yellow]{models}[/yellow])"
     )
 
     try:
@@ -80,6 +96,7 @@ def init(
             adapter_name=target,
             force=force,
             project_name=project_name,
+            models=models,
         )
     except Exception as e:
         console.print(f"[red]init failed:[/red] {e}")

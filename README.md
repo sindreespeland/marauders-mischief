@@ -302,7 +302,7 @@ Shipped:
 Next:
 
 - `mar update` (drift-aware, with conflict resolution), plus the `mar status` / `mar doctor` stubs filled in
-- Cursor v2 — the `best-of-breed` cross-vendor model profile (`.cursor/agents/`) and live-hook verification
+- ~~Cursor v2 — the `best-of-breed` cross-vendor model profile (`.cursor/agents/`)~~ shipped in v0.21 (`mar init --models best-of-breed`); live-hook verification still pending
 - Codex CLI adapter
 
 ## Contributing

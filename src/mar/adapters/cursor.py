@@ -5,7 +5,9 @@ dual install share most of its payload:
 
 - Project context from `CLAUDE.md` (read verbatim — no Cursor-specific copy).
 - Subagents from `.claude/agents/*.md` (the `anthropic` model profile reuses these
-  as-is; the `best-of-breed` profile — v2 — emits `.cursor/agents/*.md` instead).
+  as-is; `--models best-of-breed` additionally emits native `.cursor/agents/*.md`
+  with per-agent frontier models stamped from `framework/models/best-of-breed.yaml` —
+  Cursor prefers `.cursor/agents/` on name conflict, so they override cleanly).
 
 The Cursor-specific surface this adapter governs is small and lives under `.cursor/`:
 

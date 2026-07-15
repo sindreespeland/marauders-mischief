@@ -142,6 +142,16 @@ their responsibilities, and the seams between them. Then run the dialectic:
    → `birth/skeptic.md`. On high tech-novelty (Step 0), also ask it for a
    feasibility read distinct from failure-modes.
 
+> **Apex model at birth.** Dispatch both agents above with the model override
+> `claude-fable-5` (effort `xhigh`). Birth architecture sparring is the rarest,
+> highest-blast-radius decision in a program — a wrong subsystem map poisons
+> every downstream slice — so it runs on the apex model. This is a per-dispatch
+> override only: the agents' frontmatter default (`claude-opus-4-8`) still
+> governs their reuse elsewhere — `skeptic-research-agent` in every session's
+> Stage 2a, `visionary-research-agent` leashed at slice approach-selection — so
+> those keep running on Opus 4.8. (Fable requires 30-day data retention; under
+> ZDR these dispatches 400 — fall back to omitting the override.)
+
 Present the **range** to the user — the ambitious pole (visionary) and the
 skeptical pole (skeptic), with the cost of each. **Do not average them.** Use
 AskUserQuestion where the choice is a clean fork; otherwise spar in plain text.
@@ -174,7 +184,8 @@ contracts/). No gate — continue to E.
    LAST as a structured extraction (outcome, subsystems, skeleton, open-call
    count) — never a separate summarize pass.
 2. **Coherence skeptic.** Dispatch `skeptic-research-agent` once more over the
-   assembled charter: does it cohere, and **where is it over-specified?** The
+   assembled charter (apex override: `claude-fable-5`, effort `xhigh`, same as
+   Stage C): does it cohere, and **where is it over-specified?** The
    skeptic actively pushes against gold-plating — "this is enough to *start*
    building; the rest is learned by building, and reframing is cheap."
 3. **Stopping discipline:** birth is done when the skeleton is buildable and
