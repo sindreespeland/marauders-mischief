@@ -40,6 +40,14 @@ class Renderer(StrEnum):
     #: commands install flat as `.cursor/commands/mar-<name>.md` (invoked
     #: `/mar-<name>`) rather than under a `mar/` subdir the CLI can't address.
     CURSOR_COMMAND = "cursor_command"
+    #: Derive a native Cursor subagent (`.cursor/agents/*.md`) from a shared
+    #: Claude agent source: rewrite the frontmatter to Cursor's schema
+    #: (`name`/`description`/`model`), stamping the model from the active
+    #: `--models` profile map. The Claude-only `tools:` allowlist is dropped
+    #: (no Cursor analog); `effort:` folds into Cursor's bracket notation for
+    #: claude-* models (`claude-fable-5[effort=xhigh]`) and is dropped for
+    #: other vendors. Used only by the `best-of-breed` profile overlay.
+    CURSOR_AGENT = "cursor_agent"
 
 
 @dataclass(frozen=True)

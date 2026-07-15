@@ -1,0 +1,64 @@
+# Marauder's Mischief — `best-of-breed` model profile (Cursor-only).
+#
+# Per-agent Cursor model slugs for `mar init --models best-of-breed`. The
+# `cursor_agent` renderer stamps these into `.cursor/agents/<name>.md`, which
+# Cursor prefers over the shared `.claude/agents/<name>.md` on name conflict —
+# so the Claude Code lane keeps its Anthropic frontmatter untouched.
+#
+# Doctrine (docs/cursor-adapter-design.md §3.5): frontier-only, no budget
+# tiers. Planning stays on the Anthropic apex (Fable 5); verification goes
+# cross-vendor (GPT-5.6 Sol — "verifier ≠ worker's vendor"); huge reads go to
+# Gemini's 1M context; mechanical test runners ride Composer's fast tool-loop.
+# GPT-5.5 is the documented fallback if Sol underperforms in the Cursor
+# harness (CursorBench mixed signal — see §3.5 caveats).
+#
+# Keys are agent `name:` frontmatter values (== filename sans .md). Every
+# agent under framework/agents/ MUST have an entry — the renderer raises on a
+# missing key, and tests enforce the sync.
+#
+# Effort: for claude-* models the source agent's `effort:` is carried into
+# Cursor's bracket notation (e.g. `claude-fable-5[effort=xhigh]`); other
+# vendors get the plain slug (Cursor has no cross-vendor effort analog).
+
+agents:
+  # Apex planning — Anthropic ceiling (deep planning is Fable's story)
+  meta-plan-strategist-agent: claude-fable-5
+  meta-plan-author-agent: claude-fable-5
+  phase-plan-author-agent: claude-fable-5
+
+  # Build — Sol's headline strength (long-running agentic coding)
+  execute-step-agent: gpt-5.6-sol
+
+  # Cross-vendor verification — GPT-5.6 Sol reviews Claude-authored work
+  meta-plan-skeptic-agent: gpt-5.6-sol
+  phase-plan-skeptic-agent: gpt-5.6-sol
+  phase-research-skeptic-agent: gpt-5.6-sol
+  skeptic-research-agent: gpt-5.6-sol
+  simplify-skeptic-agent: gpt-5.6-sol
+  review-agent: gpt-5.6-sol
+  tester-agent: gpt-5.6-sol
+  refine-agent: gpt-5.6-sol
+
+  # Huge reads — Gemini 1M context
+  domain-research-agent: gemini-3.1-pro-preview
+  research-agent: gemini-3.1-pro-preview
+  retrospect-agent: gemini-3.1-pro-preview
+
+  # Reasoning research + synthesis + mechanical gates — Opus 4.8
+  prior-art-research-agent: claude-opus-4-8
+  product-research-agent: claude-opus-4-8
+  ux-research-agent: claude-opus-4-8
+  ops-research-agent: claude-opus-4-8
+  visionary-research-agent: claude-opus-4-8
+  meta-research-orchestrator-agent: claude-opus-4-8
+  test-strategist-agent: claude-opus-4-8
+  simplify-author-agent: claude-opus-4-8
+  verify-agent: claude-opus-4-8
+  integrate-agent: claude-opus-4-8
+
+  # Mechanical test runners — Composer's fast tool-loop
+  test-runner-unit: composer-2.5
+  test-runner-eval: composer-2.5
+  test-runner-agent-flow: composer-2.5
+  test-runner-browser: composer-2.5
+  test-runner-perf: composer-2.5

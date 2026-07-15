@@ -327,3 +327,106 @@ def test_init_target_cursor_lays_down_shared_base(tmp_path: Path) -> None:
     assert (tmp_path / ".claude/agents/research-agent.md").is_file()
     assert (tmp_path / "CLAUDE.md").is_file()
     assert (tmp_path / ".cursor/hooks.json").is_file()
+
+
+# ---------------------------------------------------------------------------
+# --models profiles (best-of-breed → native .cursor/agents/ emission)
+# ---------------------------------------------------------------------------
+
+
+def test_best_of_breed_emits_native_cursor_agents(tmp_path: Path) -> None:
+    from mar import framework_root
+
+    init_repo(tmp_path, adapter_name="both", project_name="bob", models="best-of-breed")
+
+    agents_dir = tmp_path / ".cursor/agents"
+    shipped = sorted(p.name for p in (framework_root() / "agents").glob("*.md"))
+    emitted = sorted(p.name for p in agents_dir.glob("*.md"))
+    assert emitted == shipped, "every shared agent must be emitted natively"
+
+    # The shared spine copy is untouched — Cursor prefers .cursor/agents/ on
+    # name conflict, Claude Code keeps reading the Anthropic frontmatter.
+    assert "claude-fable-5" in (tmp_path / ".claude/agents/execute-step-agent.md").read_text()
+
+    lockfile = json.loads((tmp_path / LOCKFILE_REL).read_text())
+    assert lockfile["models"] == "best-of-breed"
+    assert ".cursor/agents/execute-step-agent.md" in lockfile["files"]
+
+
+def test_best_of_breed_frontmatter_rewrite(tmp_path: Path) -> None:
+    import yaml
+
+    init_repo(tmp_path, adapter_name="cursor", models="best-of-breed")
+
+    def frontmatter(name: str) -> dict:
+        text = (tmp_path / ".cursor/agents" / name).read_text()
+        block = text.split("---")[1]
+        return yaml.safe_load(block)
+
+    # Cross-vendor pick: plain slug, effort dropped (no Cursor analog).
+    skeptic = frontmatter("meta-plan-skeptic-agent.md")
+    assert skeptic["model"] == "gpt-5.6-sol"
+    assert "effort" not in skeptic
+    assert "tools" not in skeptic, "Claude-only tools allowlist must be dropped"
+    assert skeptic["name"] == "meta-plan-skeptic-agent"
+    assert skeptic["description"]
+
+    # Anthropic pick: effort folds into Cursor's bracket notation.
+    strategist = frontmatter("meta-plan-strategist-agent.md")
+    assert strategist["model"] == "claude-fable-5[effort=xhigh]"
+
+    # Build lane on Sol; runners on Composer; big reads on Gemini.
+    assert frontmatter("execute-step-agent.md")["model"] == "gpt-5.6-sol"
+    assert frontmatter("test-runner-unit.md")["model"] == "composer-2.5"
+    assert frontmatter("domain-research-agent.md")["model"] == "gemini-3.1-pro-preview"
+
+
+def test_anthropic_profile_emits_no_cursor_agents(tmp_path: Path) -> None:
+    init_repo(tmp_path, adapter_name="both", models="anthropic")
+    assert not (tmp_path / ".cursor/agents").exists()
+    lockfile = json.loads((tmp_path / LOCKFILE_REL).read_text())
+    assert lockfile["models"] == "anthropic"
+
+
+def test_best_of_breed_requires_cursor_target(tmp_path: Path) -> None:
+    with pytest.raises(ValueError, match="Cursor-only"):
+        init_repo(tmp_path, adapter_name="claude", models="best-of-breed")
+
+
+def test_unknown_models_profile_raises(tmp_path: Path) -> None:
+    with pytest.raises(ValueError, match="unknown models profile"):
+        init_repo(tmp_path, adapter_name="both", models="budget")
+
+
+def test_profile_switch_prunes_emitted_agents(tmp_path: Path) -> None:
+    init_repo(tmp_path, adapter_name="both", models="best-of-breed")
+    assert (tmp_path / ".cursor/agents/review-agent.md").is_file()
+
+    report = init_repo(tmp_path, adapter_name="both", models="anthropic")
+    assert not (tmp_path / ".cursor/agents").exists(), (
+        "switching back to the anthropic profile must prune the emitted agents"
+    )
+    assert report.pruned == 30
+
+
+def test_model_profile_and_agents_manifest_stay_in_sync() -> None:
+    """Every shipped agent has a profile-map entry and a manifest entry.
+
+    Mirrors the CLAUDE.md invariant that framework files and manifests never
+    drift: an agent added under framework/agents/ must appear in BOTH
+    models/best-of-breed.yaml and manifest.cursor.agents.yaml.
+    """
+    import yaml
+
+    from mar import framework_root
+    from mar.manifest import Manifest
+
+    root = framework_root()
+    agent_names = {p.stem for p in (root / "agents").glob("*.md")}
+
+    profile = yaml.safe_load((root / "models/best-of-breed.yaml").read_text())
+    assert set(profile["agents"]) == agent_names
+
+    manifest = Manifest.load(root / "manifest.cursor.agents.yaml")
+    assert {Path(e.source).stem for e in manifest.files} == agent_names
+    assert all(e.target == f".cursor/agents/{Path(e.source).name}" for e in manifest.files)

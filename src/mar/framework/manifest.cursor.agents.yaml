@@ -1,0 +1,46 @@
+# Marauder's Mischief — Cursor `best-of-breed` agents overlay.
+#
+# Installed ONLY for `mar init --models best-of-breed` (Cursor targets). Emits
+# native `.cursor/agents/*.md` from the shared agent sources via the
+# `cursor_agent` renderer: frontmatter is rewritten to Cursor's schema
+# (name/description/model), the per-agent model comes from
+# models/best-of-breed.yaml, `effort` folds into claude-* bracket notation,
+# and the Claude-only `tools:` allowlist is dropped (no Cursor analog).
+#
+# Cursor prefers `.cursor/agents/<name>` over `.claude/agents/<name>` on name
+# conflict, so these files override the shared spine without touching it.
+# Re-running `mar init` with `--models anthropic` prunes them (orphan pruning).
+
+manifest_version: 1
+
+files:
+  - { source: agents/domain-research-agent.md, target: .cursor/agents/domain-research-agent.md, class: framework, renderer: cursor_agent }
+  - { source: agents/execute-step-agent.md, target: .cursor/agents/execute-step-agent.md, class: framework, renderer: cursor_agent }
+  - { source: agents/integrate-agent.md, target: .cursor/agents/integrate-agent.md, class: framework, renderer: cursor_agent }
+  - { source: agents/meta-plan-author-agent.md, target: .cursor/agents/meta-plan-author-agent.md, class: framework, renderer: cursor_agent }
+  - { source: agents/meta-plan-skeptic-agent.md, target: .cursor/agents/meta-plan-skeptic-agent.md, class: framework, renderer: cursor_agent }
+  - { source: agents/meta-plan-strategist-agent.md, target: .cursor/agents/meta-plan-strategist-agent.md, class: framework, renderer: cursor_agent }
+  - { source: agents/meta-research-orchestrator-agent.md, target: .cursor/agents/meta-research-orchestrator-agent.md, class: framework, renderer: cursor_agent }
+  - { source: agents/ops-research-agent.md, target: .cursor/agents/ops-research-agent.md, class: framework, renderer: cursor_agent }
+  - { source: agents/phase-plan-author-agent.md, target: .cursor/agents/phase-plan-author-agent.md, class: framework, renderer: cursor_agent }
+  - { source: agents/phase-plan-skeptic-agent.md, target: .cursor/agents/phase-plan-skeptic-agent.md, class: framework, renderer: cursor_agent }
+  - { source: agents/phase-research-skeptic-agent.md, target: .cursor/agents/phase-research-skeptic-agent.md, class: framework, renderer: cursor_agent }
+  - { source: agents/prior-art-research-agent.md, target: .cursor/agents/prior-art-research-agent.md, class: framework, renderer: cursor_agent }
+  - { source: agents/product-research-agent.md, target: .cursor/agents/product-research-agent.md, class: framework, renderer: cursor_agent }
+  - { source: agents/refine-agent.md, target: .cursor/agents/refine-agent.md, class: framework, renderer: cursor_agent }
+  - { source: agents/research-agent.md, target: .cursor/agents/research-agent.md, class: framework, renderer: cursor_agent }
+  - { source: agents/retrospect-agent.md, target: .cursor/agents/retrospect-agent.md, class: framework, renderer: cursor_agent }
+  - { source: agents/review-agent.md, target: .cursor/agents/review-agent.md, class: framework, renderer: cursor_agent }
+  - { source: agents/simplify-author-agent.md, target: .cursor/agents/simplify-author-agent.md, class: framework, renderer: cursor_agent }
+  - { source: agents/simplify-skeptic-agent.md, target: .cursor/agents/simplify-skeptic-agent.md, class: framework, renderer: cursor_agent }
+  - { source: agents/skeptic-research-agent.md, target: .cursor/agents/skeptic-research-agent.md, class: framework, renderer: cursor_agent }
+  - { source: agents/test-runner-agent-flow.md, target: .cursor/agents/test-runner-agent-flow.md, class: framework, renderer: cursor_agent }
+  - { source: agents/test-runner-browser.md, target: .cursor/agents/test-runner-browser.md, class: framework, renderer: cursor_agent }
+  - { source: agents/test-runner-eval.md, target: .cursor/agents/test-runner-eval.md, class: framework, renderer: cursor_agent }
+  - { source: agents/test-runner-perf.md, target: .cursor/agents/test-runner-perf.md, class: framework, renderer: cursor_agent }
+  - { source: agents/test-runner-unit.md, target: .cursor/agents/test-runner-unit.md, class: framework, renderer: cursor_agent }
+  - { source: agents/test-strategist-agent.md, target: .cursor/agents/test-strategist-agent.md, class: framework, renderer: cursor_agent }
+  - { source: agents/tester-agent.md, target: .cursor/agents/tester-agent.md, class: framework, renderer: cursor_agent }
+  - { source: agents/ux-research-agent.md, target: .cursor/agents/ux-research-agent.md, class: framework, renderer: cursor_agent }
+  - { source: agents/verify-agent.md, target: .cursor/agents/verify-agent.md, class: framework, renderer: cursor_agent }
+  - { source: agents/visionary-research-agent.md, target: .cursor/agents/visionary-research-agent.md, class: framework, renderer: cursor_agent }

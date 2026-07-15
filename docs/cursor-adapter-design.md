@@ -117,7 +117,7 @@ leverage, top-pinned):
 | meta-plan-author | planning | **fable-5** (xhigh) | fable-5 | Drafts the contract — consensus planner |
 | phase-plan-author | planning | **fable-5** (xhigh) | fable-5 | Phase contract + build steps |
 | visionary-research † | planning | opus-4.8 *(fable-5 at birth)* | opus-4.8 *(fable-5 at birth)* | Generative "think big" — birth dispatch overrides to Fable (program-start.md); frontmatter default governs Stage 2a reuse |
-| execute-step | build | **fable-5** (xhigh) | composer-2.5 *(gpt-5.6-sol mature repos)* | Greenfield code quality on the apex model; Composer for fast build under best-of-breed |
+| execute-step | build | **fable-5** (xhigh) | gpt-5.6-sol *(composer-2.5 as speed fallback)* | Greenfield code quality on the apex model; Sol's headline strength is long-running agentic coding at half Fable's cost |
 | test-runner-unit | test | opus-4.8 | composer-2.5 | Mechanical run-and-parse — fast tool-loop fit |
 | test-runner-eval | test | opus-4.8 | composer-2.5 | Runs eval set, parses pass-rate |
 | test-runner-agent-flow | test | opus-4.8 | composer-2.5 | Walks scripted dialogs, checks tool calls |
@@ -146,10 +146,19 @@ the cognition lives in the subagents. Program birth (`/mar:program-start`) →
 system runs on the apex model. **Never Composer** — orchestration + birth-sparring
 is long-horizon reasoning → frontier, always.
 
-*Implementation: add an `archetype:` tag to each agent's frontmatter; a profile is then
-an `archetype→model-id` map (`models.<profile>.yaml`) the adapter stamps mechanically.
-Note `tester` and the skeptics share the `review`/`test` archetype but differ from the
-mechanical `verify`/runners — encode the per-agent picks above, not just archetype.*
+*Implementation (SHIPPED, v0.21): the profile is a **per-agent** map —
+`framework/models/best-of-breed.yaml`, keyed by agent `name:` — because `tester` and
+the skeptics share the `review`/`test` archetype yet differ from the mechanical
+`verify`/runners, so an archetype-level map can't encode the picks above.
+`mar init --models best-of-breed` (Cursor targets only) adds a manifest layer
+(`manifest.cursor.agents.yaml`) whose `cursor_agent` renderer emits native
+`.cursor/agents/*.md`: frontmatter rewritten to Cursor's schema
+(`name`/`description`/`model`), the model stamped from the map, `effort` folded into
+claude-* bracket notation (`claude-fable-5[effort=xhigh]`) and dropped for other
+vendors, the Claude-only `tools:` allowlist dropped. Cursor prefers `.cursor/agents/`
+over `.claude/agents/` on name conflict, so the emitted files override the shared
+spine without touching it; re-running init with `--models anthropic` prunes them
+(orphan pruning). Tests enforce agents-dir ↔ profile-map ↔ manifest sync.*
 
 ## 4. Install model — dual-install (DECIDED)
 
@@ -192,9 +201,13 @@ per-tree bits are gitignored runtime (memory `.venv`, `knowledge/`, the
   `.cursor/commands/*` (frontmatter stripped), `.cursor/hooks.json`. Ship the 4 hooks +
   I/O shim. Target the **local `cursor-agent` CLI only** (not Cloud Agents). Get one mar
   session running end-to-end under Cursor.
-- **v2 (`--models best-of-breed`):** emit native `.cursor/agents/` with per-agent
-  `model:` stamped from the profile map (§3.5). Add `archetype:` tags. Plain-text
-  `AskUserQuestion` fallback for interactive commands.
+- **v2 (`--models best-of-breed`) — SHIPPED (v0.21) for the agents emission:** native
+  `.cursor/agents/` with per-agent `model:` stamped from
+  `framework/models/best-of-breed.yaml` via the `cursor_agent` renderer (§3.5
+  implementation note). Archetype tags dropped in favor of the per-agent map (an
+  archetype-level map can't encode the tester/skeptic vs verify/runner split).
+  Still open from the v2 bucket: plain-text `AskUserQuestion` fallback for
+  interactive commands.
 
 ## 7. Decisions (all resolved)
 
@@ -265,4 +278,10 @@ fixed what the docs-only v1 got wrong:
   commands"). Fixed: commands install **flat** as `.cursor/commands/mar-<name>.md`
   (invoked `/mar-<name>`), and the `cursor_command` renderer rewrites in-body
   `/mar:<name>` cross-references to `/mar-<name>`.
-- `best-of-breed` model profile (`.cursor/agents/` emission) — v2.
+- ~~`best-of-breed` model profile (`.cursor/agents/` emission) — v2.~~ **SHIPPED
+  (v0.21):** `mar init --models best-of-breed` (Cursor targets only) emits all 30
+  agents natively with the §3.5 map (Fable 5 planning, GPT-5.6 Sol
+  verification + build, Gemini big reads, Composer runners). Unverified-live:
+  the Cursor model slugs (`claude-fable-5`, `gpt-5.6-sol`,
+  `gemini-3.1-pro-preview`, bracket `[effort=…]` params) against a real
+  `cursor-agent` run — verify on the next Cursor dogfood session.

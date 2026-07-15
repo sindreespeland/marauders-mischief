@@ -9,6 +9,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+import yaml
 from jinja2 import Template
 
 from mar import __version__, framework_root
@@ -17,6 +18,17 @@ from mar.manifest import FileClass, FileEntry, Manifest, Renderer
 
 LOCKFILE_REL = Path(".mm/lockfile.json")
 VERSION_FILE_REL = Path(".mm/version")
+
+#: Model profiles for `mar init --models`. `anthropic` is the default and ships
+#: nothing extra — Cursor reuses `.claude/agents/` verbatim (Opus 4.8 baseline +
+#: the Fable 5 apex tier). `best-of-breed` is Cursor-only: it adds a manifest
+#: layer that emits native `.cursor/agents/*.md` with per-agent models stamped
+#: from `framework/models/best-of-breed.yaml` (Cursor prefers `.cursor/agents/`
+#: over `.claude/agents/` on name conflict, so the override is clean).
+MODEL_PROFILES: tuple[str, ...] = ("anthropic", "best-of-breed")
+
+#: The extra manifest layer installed for `--models best-of-breed`.
+BEST_OF_BREED_LAYER: tuple[str, str] = ("manifest.cursor.agents.yaml", "cursor")
 
 #: Install modes for `mar init --target`. A mode is an ordered list of
 #: (manifest file, adapter name) layers installed in sequence. `cursor` and
@@ -49,6 +61,7 @@ def init_repo(
     adapter_name: str = "claude",
     force: bool = False,
     project_name: str | None = None,
+    models: str = "anthropic",
 ) -> InstallReport:
     """Scaffold the framework into `target_dir`.
 
@@ -59,6 +72,8 @@ def init_repo(
         force: If True, overwrite scaffolded files even when present.
         project_name: Substituted into Jinja templates. Defaults to the
             target directory's basename.
+        models: Model profile — one of MODEL_PROFILES. `best-of-breed`
+            requires a Cursor target (it emits `.cursor/agents/`).
 
     Returns:
         InstallReport summarizing the install.
@@ -73,6 +88,15 @@ def init_repo(
         raise ValueError(
             f"unknown target {adapter_name!r}; supported: {sorted(INSTALL_MODES)}"
         )
+    if models not in MODEL_PROFILES:
+        raise ValueError(
+            f"unknown models profile {models!r}; supported: {list(MODEL_PROFILES)}"
+        )
+    if models == "best-of-breed" and adapter_name == "claude":
+        raise ValueError(
+            "models profile 'best-of-breed' is Cursor-only (it emits "
+            ".cursor/agents/); use --target cursor or both"
+        )
 
     root = framework_root()
     context: dict[str, Any] = {
@@ -81,12 +105,17 @@ def init_repo(
         "mar_version": __version__,
     }
 
+    layers = list(INSTALL_MODES[adapter_name])
+    if models == "best-of-breed":
+        context["cursor_agent_models"] = _load_model_profile(root, models)
+        layers.append(BEST_OF_BREED_LAYER)
+
     report = InstallReport()
     lockfile_entries: dict[str, dict[str, Any]] = {}
     all_targets: set[str] = set()
     last_manifest: Manifest | None = None
 
-    for manifest_file, layer_adapter_name in INSTALL_MODES[adapter_name]:
+    for manifest_file, layer_adapter_name in layers:
         manifest = Manifest.load(root / manifest_file)
         adapter = get_adapter(layer_adapter_name)
         validate_manifest(manifest, adapter)
@@ -101,10 +130,21 @@ def init_repo(
     # current manifest no longer does (renamed/removed). Must run before the new
     # lockfile is written so it can read the old one.
     _prune_orphans(target_dir, all_targets, report)
-    _write_lockfile(target_dir, last_manifest, adapter_name, lockfile_entries)
+    _write_lockfile(target_dir, last_manifest, adapter_name, lockfile_entries, models)
     _write_version_pointer(target_dir)
 
     return report
+
+
+def _load_model_profile(root: Path, profile: str) -> dict[str, str]:
+    """Load a `--models` profile map (agent name → Cursor model slug)."""
+    profile_path = root / "models" / f"{profile}.yaml"
+    with profile_path.open() as f:
+        raw: dict[str, Any] = yaml.safe_load(f) or {}
+    agents = raw.get("agents")
+    if not isinstance(agents, dict) or not agents:
+        raise ValueError(f"model profile {profile!r} has no 'agents' mapping")
+    return {str(k): str(v) for k, v in agents.items()}
 
 
 def _install_manifest(
@@ -169,8 +209,33 @@ def _install_file(
         target.write_text(
             _render_cursor_command(source.read_text(encoding="utf-8")), encoding="utf-8"
         )
+    elif entry.renderer is Renderer.CURSOR_AGENT:
+        target.write_text(
+            _render_cursor_agent(
+                source.read_text(encoding="utf-8"),
+                context.get("cursor_agent_models", {}),
+            ),
+            encoding="utf-8",
+        )
     else:
         shutil.copy2(source, target)
+
+
+def _split_frontmatter(text: str) -> tuple[str | None, str]:
+    """Split a document into (frontmatter_yaml, body).
+
+    Returns (None, text) when no leading ``---`` … ``---`` block is present
+    (or the block is unterminated — left as-is rather than guessed at).
+    """
+    if not text.startswith("---"):
+        return None, text
+    lines = text.splitlines(keepends=True)
+    for i in range(1, len(lines)):
+        if lines[i].rstrip("\n") == "---":
+            front = "".join(lines[1:i])
+            body = "".join(lines[i + 1 :])
+            return front, body.lstrip("\n")
+    return None, text  # unterminated frontmatter — leave as-is
 
 
 def _strip_frontmatter(text: str) -> str:
@@ -179,14 +244,7 @@ def _strip_frontmatter(text: str) -> str:
     Returns the body unchanged when no frontmatter is present. Used to derive
     Cursor's plain-markdown commands from the Claude command sources.
     """
-    if not text.startswith("---"):
-        return text
-    lines = text.splitlines(keepends=True)
-    for i in range(1, len(lines)):
-        if lines[i].rstrip("\n") == "---":
-            body = "".join(lines[i + 1 :])
-            return body.lstrip("\n")
-    return text  # unterminated frontmatter — leave as-is
+    return _split_frontmatter(text)[1]
 
 
 def _render_cursor_command(text: str) -> str:
@@ -199,6 +257,47 @@ def _render_cursor_command(text: str) -> str:
     and has no `:`-namespace, so the in-body references must track the prefix.
     """
     return _strip_frontmatter(text).replace("/mar:", "/mar-")
+
+
+def _render_cursor_agent(text: str, model_map: dict[str, str]) -> str:
+    """Derive a native Cursor subagent from a shared Claude agent source.
+
+    Rewrites the frontmatter to Cursor's schema — `name`, `description`,
+    `model` (see cursor.com/docs/agent/subagents) — with the model stamped
+    from the active `--models` profile map. Cursor prefers `.cursor/agents/`
+    over `.claude/agents/` on name conflict, so emitting the same `name`
+    cleanly overrides the shared spine copy.
+
+    Transform rules:
+      - `model` comes from the profile map, keyed by the agent's `name`.
+        A missing key is an error — a silently unmapped agent would fall
+        through to the wrong model.
+      - `effort` folds into Cursor's bracket notation for claude-* models
+        (`claude-fable-5[effort=xhigh]`) and is dropped for other vendors
+        (no cross-vendor effort analog).
+      - The Claude-only `tools:` allowlist is dropped (no Cursor analog).
+    """
+    front, body = _split_frontmatter(text)
+    meta: dict[str, Any] = yaml.safe_load(front) if front else {}
+    name = meta.get("name")
+    if not name:
+        raise ValueError("cursor_agent source has no 'name' in its frontmatter")
+    model = model_map.get(name)
+    if model is None:
+        raise ValueError(
+            f"agent {name!r} has no entry in the active model profile map; "
+            "framework/models/<profile>.yaml must cover every agent"
+        )
+    effort = meta.get("effort")
+    if model.startswith("claude-") and effort:
+        model = f"{model}[effort={effort}]"
+
+    header: dict[str, Any] = {"name": name}
+    if meta.get("description") is not None:
+        header["description"] = meta["description"]
+    header["model"] = model
+    rendered = yaml.safe_dump(header, sort_keys=False, allow_unicode=True, width=88)
+    return f"---\n{rendered}---\n\n{body}"
 
 
 def _install_merged_file(
@@ -239,6 +338,7 @@ def _write_lockfile(
     manifest: Manifest,
     adapter_name: str,
     entries: dict[str, dict[str, Any]],
+    models: str,
 ) -> None:
     lockfile_path = target_dir / LOCKFILE_REL
     lockfile_path.parent.mkdir(parents=True, exist_ok=True)
@@ -246,6 +346,7 @@ def _write_lockfile(
         "mar_version": __version__,
         "manifest_version": manifest.manifest_version,
         "adapter": adapter_name,
+        "models": models,
         "files": entries,
     }
     lockfile_path.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n")
