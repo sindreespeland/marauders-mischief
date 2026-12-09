@@ -1,3 +1,5 @@
+*Note: This harness is outdated based on what a frontier model can accomplish in its native harness*
+
 # marauders-mischief
 
 > An AI-native dev harness. Solemnly swear you're up to no good.
